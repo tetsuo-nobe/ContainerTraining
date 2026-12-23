@@ -265,6 +265,8 @@ curl http://localhost:8081/api/info
 
 接続はできても応答がなく、`curl: (52) Empty reply from server` や `curl: (56) Recv failure` のようなエラーになります。アプリは 9000 番で待ち受けていますが、`-p 8081:8081` はホストの 8081 番をコンテナの 8081 番に転送しているためです。
 
+ブラウザーで `http://localhost:8081/` (code-server 環境では `/proxy/8081/`)を開いても、画面は表示されません。code-server 環境では、ページに `read ECONNRESET` と表示されます。これは、code-server のポートプロキシが 8081 番に転送したものの、接続を切られたことを示すエラーです。この手順では想定どおりの結果です。
+
 ログを確認します。
 
 ```bash
@@ -299,11 +301,19 @@ PORT=8081
 
 ```bash
 docker run -d --name todo --env-file ../app.env -p 8081:8081 todo-app:v1
-curl http://localhost:8081/api/info
-docker rm -f todo
 ```
 
-タイトルが `ToDo App (env-file)` になっていることを確認します。
+十数秒待ってアプリの起動が終わってから、API を呼び出します。
+
+```bash
+curl http://localhost:8081/api/info
+```
+
+タイトルが `ToDo App (env-file)` になっていることを確認したら、コンテナを削除します。
+
+```bash
+docker rm -f todo
+```
 
 > **注意**: `app.env` を `app/` の中に置かなかったのは、`COPY . .` でイメージにコピーされてしまうからです。環境変数ファイルにパスワードなどのシークレットを書くと、イメージに残ります。ビルドコンテキストから除外する方法はモジュール 3 で、シークレットの安全な扱い方はモジュール 5 で扱います。
 
@@ -402,7 +412,13 @@ Measure-Command { docker build -t todo-app:v1 . | Out-Default } | Select-Object 
 docker ps -a
 ```
 
-`todo-app:v1` イメージは、モジュール 4 でサイズを比較するために**削除せずに残しておきます**。
+`todo-app:v1` イメージは、モジュール 4 でサイズを比較するために**削除せずに残しておきます**。イメージが残っていることを確認します。
+
+```bash
+docker image ls todo-app
+```
+
+`REPOSITORY` が `todo-app`、`TAG` が `v1` の行が表示されれば問題ありません。
 
 `index.html` の変更は元に戻しておきます。Git で管理している場合は次のコマンドで戻せます。
 
