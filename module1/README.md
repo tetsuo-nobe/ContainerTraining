@@ -208,22 +208,48 @@ app.title=${APP_TITLE:ToDo App}
 
 `${変数名:既定値}` は「環境変数があればその値、なければ既定値」を意味します。ローカル開発では何も設定せずに動き、コンテナでは環境変数で上書きできます。
 
-`TodoController.java` の固定値 `APP_TITLE` を削除し、設定から受け取るようにします。
+次に、`src/main/java/com/example/todo/TodoController.java` を修正し、固定値 `APP_TITLE` の代わりに設定値 `app.title` を使うようにします。次の (1)〜(4) を順に行います。
+
+#### (1) `APP_TITLE` の宣言をコメントにする
+
+固定値 `APP_TITLE` の宣言の行の先頭に `//` を付けて、コメントにします。
 
 ```java
 // 変更前
 private static final String APP_TITLE = "ToDo App (dev)";
 
 // 変更後
-private final String appTitle;
+//private static final String APP_TITLE = "ToDo App (dev)";
+```
 
+#### (2) `appTitle` フィールドを追記する
+
+(1) でコメントにした行のすぐ下に、次の 1 行を**追記**します。設定から受け取ったタイトルを入れるフィールドです。
+
+```java
+private final String appTitle;
+```
+
+#### (3) 既存のコンストラクター `TodoController` を書き換える
+
+クラスの中にある既存のコンストラクター `TodoController(TodoRepository repository)` を、次の内容で**上書き**します。新しく追加するのではなく、既存のものを置き換えてください。引数に `@Value("${app.title}") String appTitle` を追加し、受け取った値を (2) のフィールドに入れます。
+
+```java
+// 変更前
+public TodoController(TodoRepository repository) {
+    this.repository = repository;
+}
+
+// 変更後
 public TodoController(TodoRepository repository, @Value("${app.title}") String appTitle) {
     this.repository = repository;
     this.appTitle = appTitle;
 }
 ```
 
-`info()` メソッド内の `APP_TITLE` も `appTitle` に置き換えます。置き換え忘れると、ビルド時に「シンボルを見つけられません 変数 APP_TITLE」というエラーになります。
+#### (4) `info()` メソッドで `appTitle` を使う
+
+`info()` メソッドの中の `APP_TITLE` を `appTitle` に置き換えます。置き換え忘れると、ビルド時に「シンボルを見つけられません 変数 APP_TITLE」というエラーになります。
 
 ```java
 // 変更前
@@ -233,10 +259,29 @@ public TodoController(TodoRepository repository, @Value("${app.title}") String a
 "title", appTitle,
 ```
 
-最後に、import 文を追加します。
+最後に、ファイルの先頭の import 文の並びに、次の 1 行を追加します。
 
 ```java
 import org.springframework.beans.factory.annotation.Value;
+```
+
+修正後のクラスの先頭部分は次のようになります。
+
+```java
+@RestController
+@RequestMapping("/api")
+public class TodoController {
+
+    // アプリ名と環境名がコードに固定されている
+    //private static final String APP_TITLE = "ToDo App (dev)";
+    private final String appTitle;
+
+    private final TodoRepository repository;
+
+    public TodoController(TodoRepository repository, @Value("${app.title}") String appTitle) {
+        this.repository = repository;
+        this.appTitle = appTitle;
+    }
 ```
 
 ### 4-2. ログを標準出力に出す
