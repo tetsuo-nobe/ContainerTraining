@@ -1,0 +1,301 @@
+# ハンズオン 1: Webアプリケーションの準備
+
+## 目的
+
+以降の全セッションで使う Java の Web アプリケーション(ToDo アプリ)を用意し、ローカルで動かします。
+そのうえで、12-Factor App の観点でコンテナ化に向かない箇所を見つけ、修正します。
+
+このハンズオンでは Docker は使いません。
+
+## 所要時間
+
+約 45 分
+
+## 前提
+
+- JDK 21 がインストールされていること(`java -version` で確認)
+- Maven のインストールは不要です。同梱の Maven Wrapper(`mvnw` / `mvnw.cmd`)を使います
+- `curl` が使えること(Windows の PowerShell では `curl.exe` と入力します)
+
+## アプリケーションの概要
+
+Spring Boot 3.5 で作った ToDo アプリです。Spring Boot には Apache Tomcat が組み込まれているため、Tomcat を別途インストールせずに `java -jar` で起動できます。
+
+| 項目 | 内容 |
+|---|---|
+| フレームワーク | Spring Boot 3.5 (Spring MVC) |
+| Web サーバー | 組み込み Apache Tomcat |
+| ビルド | Maven (Maven Wrapper 同梱) |
+| Java | 21 |
+| 画面 | `http://localhost:8080/` (静的 HTML) |
+
+API は次のとおりです。
+
+| メソッド | パス | 内容 |
+|---|---|---|
+| GET | `/api/info` | タイトルとホスト名を返す |
+| GET | `/api/todos` | ToDo の一覧を返す |
+| POST | `/api/todos` | ToDo を追加する(`{"title":"..."}`) |
+| PUT | `/api/todos/{id}/toggle` | 完了/未完了を切り替える |
+| DELETE | `/api/todos/{id}` | ToDo を削除する |
+
+## フォルダ構成
+
+```
+module1/
+├── README.md      このファイル
+├── app/           ハンズオンで使うアプリ(コンテナ化に不向きな箇所を含む)
+└── solution/      修正済みのアプリ(答え合わせ用。モジュール2以降はこちらを使う)
+```
+
+---
+
+## 手順 1: ビルドして起動する
+
+`app/` ディレクトリで実行します。
+
+```bash
+cd module1/app
+```
+
+ビルドします(初回は依存ライブラリのダウンロードで数分かかります)。
+
+```bash
+# Linux / macOS
+./mvnw clean package
+
+# Windows (PowerShell)
+.\mvnw.cmd clean package
+```
+
+`target/app.jar` ができたら起動します。
+
+```bash
+java -jar target/app.jar
+```
+
+ログ出力が止まったらブラウザーで `http://localhost:8080/` を開き、ToDo の追加、完了の切り替え、削除ができることを確認します。
+別のターミナルから API を呼ぶこともできます。
+
+```bash
+curl http://localhost:8080/api/info
+curl http://localhost:8080/api/todos
+```
+
+確認できたら `Ctrl+C` で停止します。
+
+> **確認ポイント**: ターミナルに表示されたのは何ですか。起動ログや、ToDo を追加したときのログは表示されましたか(手順 3-2 で理由を確認します)。
+
+## 手順 2: 12-Factor App の観点で問題点を探す
+
+コンテナは「使い捨て」で動かす前提です。コンテナを作り直したり、複数起動したりしても、アプリが同じように動く必要があります。
+次の 3 つの観点で `app/` のコードを調べ、問題を見つけてください。
+
+| 観点 | 12-Factor | 見るべき場所 |
+|---|---|---|
+| 設定 | III. 設定を環境変数に格納する | `application.properties`、`TodoController.java` |
+| ログ | XI. ログをイベントストリームとして扱う | `logback-spring.xml` |
+| 状態 | VI. プロセスはステートレスにする | `TodoRepository.java` |
+
+まずは自分で探してみてください。ヒントは以下です。
+
+<details>
+<summary>ヒント(開く)</summary>
+
+- 環境ごと(開発、テスト、本番)に変えたい値が、コードや設定ファイルに書き込まれていませんか。
+- ログはどこに出力されていますか。コンテナの外から `docker logs` で読めますか。
+- ToDo のデータはどこに保存されていますか。コンテナを作り直すとどうなりますか。
+
+</details>
+
+## 手順 3: 問題を実際に確認する
+
+見つけた問題を、実際の動作で確かめます。
+
+### 3-1. 設定が固定されている
+
+環境変数でポートを変えて起動します。
+
+```bash
+# Linux / macOS
+PORT=9090 java -jar target/app.jar
+
+# Windows (PowerShell)
+$env:PORT="9090"; java -jar target/app.jar
+```
+
+`http://localhost:9090/` に接続できますか。`http://localhost:8080/` のままではありませんか。確認したら `Ctrl+C` で停止し、環境変数を元に戻します(PowerShell: `Remove-Item Env:PORT`)。
+
+> 環境変数でポートが変わらないと、コンテナを複数起動するときや、実行基盤からポートを指定されたときに困ります。
+> 画面のタイトル(`ToDo App (dev)`)も同様に、環境ごとに変えられません。
+
+### 3-2. ログが標準出力に出ない
+
+アプリをもう一度起動し、画面から ToDo を 1 件追加します。
+
+```bash
+java -jar target/app.jar
+```
+
+ターミナルには Spring Boot のバナーだけが表示され、起動ログも ToDo 追加のログも出ません。ログは `logs/app.log` にだけ出力されています。
+
+```bash
+# Linux / macOS
+tail -n 5 logs/app.log
+
+# Windows (PowerShell)
+Get-Content logs\app.log -Tail 5
+```
+
+> コンテナのログは標準出力・標準エラー出力から取得します(`docker logs`)。ファイルに書くと、`docker logs` で読めず、コンテナの書き込み可能レイヤーも膨らみます。
+
+### 3-3. データがローカルファイルに保存されている
+
+`data/todos.json` ができていることを確認します。
+
+```bash
+cat data/todos.json
+```
+
+アプリを停止して `data` ディレクトリを削除し、再起動します。ToDo は消えます。
+
+コンテナでは、コンテナを削除するとファイルシステムも一緒に消えます。また、同じイメージのコンテナを 2 つ起動すると、それぞれが別の `todos.json` を持ち、画面ごとに見える ToDo が変わってしまいます。
+
+確認が終わったら停止し、`data` と `logs` を削除します。
+
+## 手順 4: アプリを修正する
+
+`app/` を直します。次の 3 つを実施してください。
+
+### 4-1. ポートとタイトルを環境変数から読む
+
+`src/main/resources/application.properties` を次のように変更します。
+
+```properties
+spring.application.name=todo-app
+
+# 環境変数 PORT があればそれを使い、なければ 8080 を使う
+server.port=${PORT:8080}
+
+# 画面に表示するタイトル。環境変数 APP_TITLE で上書きできる
+app.title=${APP_TITLE:ToDo App}
+```
+
+`${変数名:既定値}` は「環境変数があればその値、なければ既定値」を意味します。ローカル開発では何も設定せずに動き、コンテナでは環境変数で上書きできます。
+
+`TodoController.java` の固定値 `APP_TITLE` を削除し、設定から受け取るようにします。
+
+```java
+// 変更前
+private static final String APP_TITLE = "ToDo App (dev)";
+
+// 変更後
+private final String appTitle;
+
+public TodoController(TodoRepository repository, @Value("${app.title}") String appTitle) {
+    this.repository = repository;
+    this.appTitle = appTitle;
+}
+```
+
+`info()` メソッド内の `APP_TITLE` も `appTitle` に置き換えます。置き換え忘れると、ビルド時に「シンボルを見つけられません 変数 APP_TITLE」というエラーになります。
+
+```java
+// 変更前
+"title", APP_TITLE,
+
+// 変更後
+"title", appTitle,
+```
+
+最後に、import 文を追加します。
+
+```java
+import org.springframework.beans.factory.annotation.Value;
+```
+
+### 4-2. ログを標準出力に出す
+
+`src/main/resources/logback-spring.xml` を**削除**します。
+Spring Boot の既定の設定では、ログは標準出力に出ます。
+
+### 4-3. ローカルファイルへの保存をやめる
+
+`TodoRepository.java` を、ToDo をファイル(`data/todos.json`)ではなくメモリ上に保持する実装に置き換えます。
+コードの書き換えは量が多いため、`solution/` の完成形をコピーします。`app/` ディレクトリで実行してください。
+
+```bash
+# Linux / macOS
+cp ../solution/src/main/java/com/example/todo/TodoRepository.java src/main/java/com/example/todo/
+
+# Windows (PowerShell)
+Copy-Item ..\solution\src\main\java\com\example\todo\TodoRepository.java src\main\java\com\example\todo\
+```
+
+コピーしたファイルを開き、変更前のコードと比べて次のポイントを確認します。
+
+| 変更点 | 変更前 | 変更後 |
+|---|---|---|
+| データの保持場所 | `DATA_FILE`(`data/todos.json`)に JSON で保存 | `ConcurrentHashMap<Long, Todo>` にメモリ上で保持 |
+| ID の採番 | ファイルを読み込み、最大の ID に 1 を足す | `AtomicLong` のカウンターで採番 |
+| 読み書きの処理 | `load()`/`save()` で毎回ファイルを読み書き | ファイル操作がなくなり、`load()`/`save()` は削除 |
+| 排他制御 | メソッドに `synchronized` を付けて排他 | スレッドセーフなクラスを使うため `synchronized` は不要 |
+
+> **補足**: メモリ保持にするとアプリ再起動でデータは消えます。この教材ではデータベースを使わないため、「状態をプロセスの外に持たない(持つなら外部サービスに置く)」ことを示す簡易的な対応です。実際のアプリでは、データベースなどのバッキングサービスに保存します。
+
+## 手順 5: 修正結果を確認する
+
+ビルドし直して起動します。環境変数でポートとタイトルを変えます。
+
+```bash
+# Linux / macOS
+./mvnw clean package
+PORT=9090 APP_TITLE="Training App" java -jar target/app.jar
+
+# Windows (PowerShell)
+.\mvnw.cmd clean package
+$env:PORT="9090"; $env:APP_TITLE="Training App"; java -jar target/app.jar
+```
+
+次の点を確認します。
+
+| 確認項目 | 期待する結果 |
+|---|---|
+| `http://localhost:9090/` に接続できる | 画面が表示される |
+| 画面のタイトル | `Training App` |
+| ToDo を追加したときのターミナル | ログが標準出力に出る |
+| `data/`、`logs/` ディレクトリ | 作成されない |
+| 環境変数なしで起動した場合 | `8080` で起動し、タイトルは `ToDo App` |
+
+確認が終わったら、アプリを起動したターミナルで `Ctrl+C` を押して停止します。
+
+PowerShell で設定した環境変数は、ターミナルを閉じるまで残ります。次のコマンドで削除してください。Linux / macOS ではコマンドの前に付けた環境変数はそのコマンドにだけ渡されるので、削除は不要です。
+
+```powershell
+# Windows (PowerShell)
+Remove-Item Env:PORT, Env:APP_TITLE
+```
+
+## 手順 6: まとめ(振り返り)
+
+| 観点 | 修正前 | 修正後 |
+|---|---|---|
+| 設定 | ポートとタイトルがコード/設定ファイルに固定 | 環境変数で上書き可能(既定値あり) |
+| ログ | `logs/app.log` に出力 | 標準出力に出力 |
+| 状態 | `data/todos.json` に保存 | プロセス内のメモリ(ファイルを持たない) |
+
+修正後のアプリは、`solution/` と同じ内容になります。モジュール 2 以降は `solution/` のアプリを使います。
+
+## 補足
+
+### Spring Boot を外部の Tomcat で動かす場合
+
+この教材は組み込み Tomcat の JAR 形式を使います。WAR 形式にして外部の Tomcat の `webapps/` に配置することも可能ですが、Tomcat のバージョン管理と設定ファイルが別に必要になります。1 コンテナ 1 プロセスの構成には JAR 形式が向いています。
+
+### トラブルシューティング
+
+| 症状 | 対処 |
+|---|---|
+| `Port 8080 was already in use` | 他のプロセスが 8080 を使っています。停止するか、修正後なら `PORT` で別のポートを指定します |
+| `mvnw: Permission denied` | `chmod +x mvnw` を実行します |
+| `release version 21 not supported` | JDK のバージョンが 21 未満です。JDK 21 をインストールします |

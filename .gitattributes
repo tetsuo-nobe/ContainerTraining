@@ -1,0 +1,5 @@
+# 改行コードの扱い(Linux コンテナ内で mvnw を実行できるようにする)
+* text=auto
+mvnw text eol=lf
+*.sh text eol=lf
+*.cmd text eol=crlf
