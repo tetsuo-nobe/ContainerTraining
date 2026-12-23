@@ -16,6 +16,25 @@
 - `curl` が使えること(Windows の PowerShell では `curl.exe` と入力します)
 - このハンズオンではホストの JDK と Maven は使いません。ビルドはすべてコンテナの中で行います
 
+## ブラウザーでアプリを開く方法
+
+トレーニングの開発環境(EC2 上の code-server)では、コマンドは code-server のターミナルで実行します。`curl http://localhost:8081/...` のように、ターミナルからはそのまま `localhost` で接続できます。
+
+ブラウザーからアプリを開くときは、`localhost` ではなく、code-server のポートプロキシを使います。code-server を開いている URL のパスを `/proxy/<ホスト側のポート>/` に置き換えます。
+
+| 手順書の表記 | ブラウザーで開く URL |
+|---|---|
+| `http://localhost:8081/` | `https://<code-server のドメイン>/proxy/8081/` |
+| `http://localhost:9090/` | `https://<code-server のドメイン>/proxy/9090/` |
+
+例えば code-server を `https://d1234abcd.cloudfront.net/?folder=/home/ec2-user/environment` で開いている場合、ホストの 8081 番は `https://d1234abcd.cloudfront.net/proxy/8081/` で開けます。
+
+> **注意**
+> - URL の最後の `/` を省略しないでください。省略すると、画面は表示されても ToDo の一覧や追加が動きません。
+> - code-server のパスワード認証を通るため、この URL は自分しか開けません。セキュリティグループで 8081 番などのポートを開ける必要はありません。
+> - code-server 自体がホストの 8080 番を使っています。このため、手順書ではホスト側のポートに 8081 以上を使います。
+> - 自分の PC の Docker で実施する場合は、手順書どおり `http://localhost:8081/` を開きます。
+
 ## フォルダ構成
 
 ```
@@ -77,7 +96,7 @@ RUN mvn -B package -DskipTests
 ENV APP_TITLE="ToDo App (Docker)"
 
 # アプリが待ち受けるポートの宣言(ドキュメントとしての役割。ポートは公開されない)
-EXPOSE 8080
+EXPOSE 8081
 
 # コンテナ起動時に実行するコマンド(exec 形式)
 CMD ["java", "-jar", "target/app.jar"]
@@ -94,7 +113,7 @@ CMD ["java", "-jar", "target/app.jar"]
 | `COPY` | ビルドコンテキストのファイルをイメージにコピーする | `app/` の中身を `/app` にコピーする |
 | `RUN` | ビルド時にコマンドを実行し、結果をレイヤーとして保存する | `mvn package` で JAR を作る |
 | `ENV` | 環境変数を設定する。ビルド時とコンテナ実行時の両方で有効 | 画面タイトルの既定値を設定する |
-| `EXPOSE` | コンテナが待ち受けるポートを宣言する | 8080 を宣言する(公開は `docker run -p` で行う) |
+| `EXPOSE` | コンテナが待ち受けるポートを宣言する | 8081 を宣言する(公開は `docker run -p` で行う) |
 | `CMD` | コンテナ起動時に実行する既定のコマンド | `java -jar` でアプリを起動する |
 
 > **`RUN` と `CMD` の違い**: `RUN` はイメージをビルドするときに 1 回だけ実行されます。`CMD` はコンテナを起動するたびに実行されます。
@@ -126,14 +145,14 @@ docker image ls todo-app
 ### 4-1. 起動してブラウザーで確認する
 
 ```bash
-docker run -d --name todo -p 8081:8080 todo-app:v1
+docker run -d --name todo -p 8081:8081 todo-app:v1
 ```
 
 | 指定 | 意味 |
 |---|---|
 | `-d` | バックグラウンドで実行する |
 | `--name todo` | コンテナに `todo` という名前を付ける |
-| `-p 8081:8080` | ホストの 8081 番ポートを、コンテナの 8080 番ポートに転送する(`ホスト側:コンテナ側`) |
+| `-p 8081:8081` | ホストの 8081 番ポートを、コンテナの 8081 番ポートに転送する(`ホスト側:コンテナ側`) |
 
 起動状態を確認します。
 
@@ -141,7 +160,7 @@ docker run -d --name todo -p 8081:8080 todo-app:v1
 docker ps
 ```
 
-ブラウザーで `http://localhost:8081/` を開き、ToDo を追加できることを確認します。
+ブラウザーで `http://localhost:8081/` (code-server 環境では `https://<code-server のドメイン>/proxy/8081/`)を開き、ToDo を追加できることを確認します。
 画面のタイトルが Dockerfile の `ENV` で設定した `ToDo App (Docker)` になっていることを確認します。
 
 API でも確認します。
@@ -198,10 +217,10 @@ docker rm todo
 ### 5-1. ホスト側のポートを変える
 
 ```bash
-docker run -d --name todo -p 9090:8080 todo-app:v1
+docker run -d --name todo -p 9090:8081 todo-app:v1
 ```
 
-`http://localhost:9090/` で画面が表示されることを確認します。コンテナの中のアプリは 8080 番で待ち受けたままで、ホストの 9090 番から転送されています。
+ブラウザーで `http://localhost:9090/` (code-server 環境では `/proxy/9090/`)を開き、画面が表示されることを確認します。コンテナの中のアプリは 8081 番で待ち受けたままで、ホストの 9090 番から転送されています。
 
 ```bash
 docker port todo
@@ -218,7 +237,7 @@ docker rm -f todo
 docker run -d --name todo -e APP_TITLE="My ToDo" -e PORT=9000 -p 9000:9000 todo-app:v1
 ```
 
-`http://localhost:9000/` を開き、タイトルが `My ToDo` になっていることを確認します。今度はコンテナの中のアプリが 9000 番で待ち受けています。
+ブラウザーで `http://localhost:9000/` (code-server 環境では `/proxy/9000/`)を開き、タイトルが `My ToDo` になっていることを確認します。今度はコンテナの中のアプリが 9000 番で待ち受けています。
 
 コンテナに設定された環境変数は、次のコマンドで確認できます。
 
@@ -232,7 +251,7 @@ docker rm -f todo
 アプリの待ち受けポート(`PORT`)と、`-p` のコンテナ側ポートをわざとずらします。
 
 ```bash
-docker run -d --name todo -e PORT=9000 -p 8081:8080 todo-app:v1
+docker run -d --name todo -e PORT=9000 -p 8081:8081 todo-app:v1
 docker ps
 ```
 
@@ -244,7 +263,7 @@ docker ps
 curl http://localhost:8081/api/info
 ```
 
-接続はできても応答がなく、`curl: (52) Empty reply from server` や `curl: (56) Recv failure` のようなエラーになります。アプリは 9000 番で待ち受けていますが、`-p 8081:8080` はホストの 8081 番をコンテナの 8080 番に転送しているためです。
+接続はできても応答がなく、`curl: (52) Empty reply from server` や `curl: (56) Recv failure` のようなエラーになります。アプリは 9000 番で待ち受けていますが、`-p 8081:8081` はホストの 8081 番をコンテナの 8081 番に転送しているためです。
 
 ログを確認します。
 
@@ -258,7 +277,7 @@ docker logs todo
 docker rm -f todo
 ```
 
-> **`EXPOSE` について**: Dockerfile に `EXPOSE 8080` と書いても、アプリが 8080 番で待ち受けるわけではありません。また、`EXPOSE` だけではホストからは接続できません。`EXPOSE` は「このイメージは 8080 番を使う」というドキュメントで、実際の転送は `-p` で指定します。
+> **`EXPOSE` について**: Dockerfile に `EXPOSE 8081` と書いても、アプリが 8081 番で待ち受けるわけではありません。また、`EXPOSE` だけではホストからは接続できません。`EXPOSE` は「このイメージは 8081 番を使う」というドキュメントで、実際の転送は `-p` で指定します。
 > `docker run -P`(大文字)を使うと、`EXPOSE` で宣言したポートが、ホストの空いているポートに自動で割り当てられます。興味があれば次のコマンドで試してください。最後の `docker rm -f todo` を忘れると、5-4 で同じ名前のコンテナを起動できなくなります。
 >
 > ```bash
@@ -273,13 +292,13 @@ docker rm -f todo
 
 ```
 APP_TITLE=ToDo App (env-file)
-PORT=8080
+PORT=8081
 ```
 
 `app/` の 1 つ上のディレクトリにあるファイルを指定して起動します。
 
 ```bash
-docker run -d --name todo --env-file ../app.env -p 8081:8080 todo-app:v1
+docker run -d --name todo --env-file ../app.env -p 8081:8081 todo-app:v1
 curl http://localhost:8081/api/info
 docker rm -f todo
 ```
@@ -293,11 +312,11 @@ docker rm -f todo
 同じイメージから、タイトルとポートが異なる 2 つのコンテナを起動します。
 
 ```bash
-docker run -d --name todo-a -e APP_TITLE="Team A" -p 8081:8080 todo-app:v1
-docker run -d --name todo-b -e APP_TITLE="Team B" -p 8082:8080 todo-app:v1
+docker run -d --name todo-a -e APP_TITLE="Team A" -p 8081:8081 todo-app:v1
+docker run -d --name todo-b -e APP_TITLE="Team B" -p 8082:8081 todo-app:v1
 ```
 
-ブラウザーで `http://localhost:8081/` と `http://localhost:8082/` を開き、次の点を確認します。
+ブラウザーで `http://localhost:8081/` と `http://localhost:8082/` (code-server 環境では `/proxy/8081/` と `/proxy/8082/`)を開き、次の点を確認します。
 
 - タイトルがそれぞれ `Team A`、`Team B` になっている
 - `hostname` がコンテナごとに異なる
@@ -410,4 +429,5 @@ git restore src/main/resources/static/index.html
 | `Bind for 0.0.0.0:8081 failed: port is already allocated` | 同じポートを使うコンテナが残っています。`docker ps -a` で確認し、`docker rm -f` で削除します。モジュール 1 のアプリがホストで動いていないかも確認します |
 | `Conflict. The container name "/todo" is already in use` | 同じ名前のコンテナが残っています。`docker rm -f todo` で削除します |
 | `mvn package` で依存ライブラリのダウンロードに失敗する | プロキシ環境の場合、Maven のプロキシ設定が必要です。講師に確認してください |
-| ブラウザーで画面が表示されない | `docker logs todo` で `Started TodoApplication` が出ているか確認します。起動に数秒〜十数秒かかります |
+| ブラウザーで画面が表示されない | `docker logs todo` で `Started TodoApplication` が出ているか確認します。起動に数秒〜十数秒かかります。code-server 環境では、URL が `/proxy/<ポート>/` の形になっているか確認します |
+| 画面は表示されるが、ToDo の一覧や追加が動かない | code-server 環境で、URL の最後の `/` が抜けています。`/proxy/8081/` のように `/` で終わる URL を開きます |

@@ -17,7 +17,7 @@ RUN mvn -B package -DskipTests
 ENV APP_TITLE="ToDo App (Docker)"
 
 # アプリが待ち受けるポートの宣言(ドキュメントとしての役割。ポートは公開されない)
-EXPOSE 8080
+EXPOSE 8081
 
 # コンテナ起動時に実行するコマンド(exec 形式)
 CMD ["java", "-jar", "target/app.jar"]

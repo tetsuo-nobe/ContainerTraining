@@ -17,6 +17,25 @@
 - Maven のインストールは不要です。同梱の Maven Wrapper(`mvnw` / `mvnw.cmd`)を使います
 - `curl` が使えること(Windows の PowerShell では `curl.exe` と入力します)
 
+## ブラウザーでアプリを開く方法
+
+トレーニングの開発環境(EC2 上の code-server)では、コマンドは code-server のターミナルで実行します。`curl http://localhost:8081/...` のように、ターミナルからはそのまま `localhost` で接続できます。
+
+ブラウザーからアプリを開くときは、`localhost` ではなく、code-server のポートプロキシを使います。code-server を開いている URL のパスを `/proxy/<ポート>/` に置き換えます。
+
+| 手順書の表記 | ブラウザーで開く URL |
+|---|---|
+| `http://localhost:8081/` | `https://<code-server のドメイン>/proxy/8081/` |
+| `http://localhost:9090/` | `https://<code-server のドメイン>/proxy/9090/` |
+
+例えば code-server を `https://d1234abcd.cloudfront.net/?folder=/home/ec2-user/environment` で開いている場合、8081 番は `https://d1234abcd.cloudfront.net/proxy/8081/` で開けます。
+
+> **注意**
+> - URL の最後の `/` を省略しないでください。省略すると、画面は表示されても ToDo の一覧や追加が動きません。
+> - code-server のパスワード認証を通るため、この URL は自分しか開けません。
+> - code-server 自体が 8080 番を使っています。このため、アプリは 8081 番で起動します。
+> - 自分の PC で実施する場合は、手順書どおり `http://localhost:8081/` を開きます。
+
 ## アプリケーションの概要
 
 Spring Boot 3.5 で作った ToDo アプリです。Spring Boot には Apache Tomcat が組み込まれているため、Tomcat を別途インストールせずに `java -jar` で起動できます。
@@ -27,7 +46,7 @@ Spring Boot 3.5 で作った ToDo アプリです。Spring Boot には Apache To
 | Web サーバー | 組み込み Apache Tomcat |
 | ビルド | Maven (Maven Wrapper 同梱) |
 | Java | 21 |
-| 画面 | `http://localhost:8080/` (静的 HTML) |
+| 画面 | `http://localhost:8081/` (静的 HTML) |
 
 API は次のとおりです。
 
@@ -76,12 +95,12 @@ cd module1/app
 java -jar target/app.jar
 ```
 
-ログ出力が止まったらブラウザーで `http://localhost:8080/` を開き、ToDo の追加、完了の切り替え、削除ができることを確認します。
+ログ出力が止まったらブラウザーで `http://localhost:8081/` (code-server 環境では `https://<code-server のドメイン>/proxy/8081/`)を開き、ToDo の追加、完了の切り替え、削除ができることを確認します。
 別のターミナルから API を呼ぶこともできます。
 
 ```bash
-curl http://localhost:8080/api/info
-curl http://localhost:8080/api/todos
+curl http://localhost:8081/api/info
+curl http://localhost:8081/api/todos
 ```
 
 確認できたら `Ctrl+C` で停止します。
@@ -128,7 +147,7 @@ PORT=9090 java -jar target/app.jar
 $env:PORT="9090"; java -jar target/app.jar
 ```
 
-`http://localhost:9090/` に接続できますか。`http://localhost:8080/` のままではありませんか。確認したら `Ctrl+C` で停止し、環境変数を元に戻します(PowerShell: `Remove-Item Env:PORT`)。
+ブラウザーで `http://localhost:9090/` (code-server 環境では `/proxy/9090/`)に接続できますか。`http://localhost:8081/` (`/proxy/8081/`)のままではありませんか。確認したら `Ctrl+C` で停止し、環境変数を元に戻します(PowerShell: `Remove-Item Env:PORT`)。
 
 > 環境変数でポートが変わらないと、コンテナを複数起動するときや、実行基盤からポートを指定されたときに困ります。
 > 画面のタイトル(`ToDo App (dev)`)も同様に、環境ごとに変えられません。
@@ -180,8 +199,8 @@ cat data/todos.json
 ```properties
 spring.application.name=todo-app
 
-# 環境変数 PORT があればそれを使い、なければ 8080 を使う
-server.port=${PORT:8080}
+# 環境変数 PORT があればそれを使い、なければ 8081 を使う
+server.port=${PORT:8081}
 
 # 画面に表示するタイトル。環境変数 APP_TITLE で上書きできる
 app.title=${APP_TITLE:ToDo App}
@@ -271,11 +290,11 @@ $env:PORT="9090"; $env:APP_TITLE="Training App"; java -jar target/app.jar
 
 | 確認項目 | 期待する結果 |
 |---|---|
-| `http://localhost:9090/` に接続できる | 画面が表示される |
+| ブラウザーで `http://localhost:9090/` (code-server 環境では `/proxy/9090/`)に接続できる | 画面が表示される |
 | 画面のタイトル | `Training App` |
 | ToDo を追加したときのターミナル | ログが標準出力に出る |
 | `data/`、`logs/` ディレクトリ | 作成されない |
-| 環境変数なしで起動した場合 | `8080` で起動し、タイトルは `ToDo App` |
+| 環境変数なしで起動した場合 | `8081` で起動し、タイトルは `ToDo App` |
 
 確認が終わったら、アプリを起動したターミナルで `Ctrl+C` を押して停止します。
 
@@ -306,6 +325,6 @@ Remove-Item Env:PORT, Env:APP_TITLE
 
 | 症状 | 対処 |
 |---|---|
-| `Port 8080 was already in use` | 他のプロセスが 8080 を使っています。停止するか、修正後なら `PORT` で別のポートを指定します |
+| `Port 8081 was already in use` | 他のプロセスが 8081 を使っています。停止するか、修正後なら `PORT` で別のポートを指定します |
 | `mvnw: Permission denied` | `chmod +x mvnw` を実行します |
 | `release version 21 not supported` | JDK のバージョンが 21 未満です。JDK 21 をインストールします |
