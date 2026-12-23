@@ -63,7 +63,9 @@ cd module1/app
 ```bash
 # Linux / macOS
 ./mvnw clean package
+```
 
+```powershell
 # Windows (PowerShell)
 .\mvnw.cmd clean package
 ```
@@ -119,7 +121,9 @@ curl http://localhost:8080/api/todos
 ```bash
 # Linux / macOS
 PORT=9090 java -jar target/app.jar
+```
 
+```powershell
 # Windows (PowerShell)
 $env:PORT="9090"; java -jar target/app.jar
 ```
@@ -142,7 +146,9 @@ java -jar target/app.jar
 ```bash
 # Linux / macOS
 tail -n 5 logs/app.log
+```
 
+```powershell
 # Windows (PowerShell)
 Get-Content logs\app.log -Tail 5
 ```
@@ -227,7 +233,9 @@ Spring Boot の既定の設定では、ログは標準出力に出ます。
 ```bash
 # Linux / macOS
 cp ../solution/src/main/java/com/example/todo/TodoRepository.java src/main/java/com/example/todo/
+```
 
+```powershell
 # Windows (PowerShell)
 Copy-Item ..\solution\src\main\java\com\example\todo\TodoRepository.java src\main\java\com\example\todo\
 ```
@@ -251,7 +259,9 @@ Copy-Item ..\solution\src\main\java\com\example\todo\TodoRepository.java src\mai
 # Linux / macOS
 ./mvnw clean package
 PORT=9090 APP_TITLE="Training App" java -jar target/app.jar
+```
 
+```powershell
 # Windows (PowerShell)
 .\mvnw.cmd clean package
 $env:PORT="9090"; $env:APP_TITLE="Training App"; java -jar target/app.jar

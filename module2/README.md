@@ -126,14 +126,14 @@ docker image ls todo-app
 ### 4-1. 起動してブラウザーで確認する
 
 ```bash
-docker run -d --name todo -p 8080:8080 todo-app:v1
+docker run -d --name todo -p 8081:8080 todo-app:v1
 ```
 
 | 指定 | 意味 |
 |---|---|
 | `-d` | バックグラウンドで実行する |
 | `--name todo` | コンテナに `todo` という名前を付ける |
-| `-p 8080:8080` | ホストの 8080 番ポートを、コンテナの 8080 番ポートに転送する(`ホスト側:コンテナ側`) |
+| `-p 8081:8080` | ホストの 8081 番ポートを、コンテナの 8080 番ポートに転送する(`ホスト側:コンテナ側`) |
 
 起動状態を確認します。
 
@@ -141,13 +141,13 @@ docker run -d --name todo -p 8080:8080 todo-app:v1
 docker ps
 ```
 
-ブラウザーで `http://localhost:8080/` を開き、ToDo を追加できることを確認します。
+ブラウザーで `http://localhost:8081/` を開き、ToDo を追加できることを確認します。
 画面のタイトルが Dockerfile の `ENV` で設定した `ToDo App (Docker)` になっていることを確認します。
 
 API でも確認します。
 
 ```bash
-curl http://localhost:8080/api/info
+curl http://localhost:8081/api/info
 ```
 
 `hostname` には、ホスト PC の名前ではなくコンテナ ID(12 文字の英数字)が表示されます。`docker ps` の `CONTAINER ID` 列と比べてみてください。
@@ -232,21 +232,40 @@ docker rm -f todo
 アプリの待ち受けポート(`PORT`)と、`-p` のコンテナ側ポートをわざとずらします。
 
 ```bash
-docker run -d --name todo -e PORT=9000 -p 8080:8080 todo-app:v1
-curl http://localhost:8080/api/info
+docker run -d --name todo -e PORT=9000 -p 8081:8080 todo-app:v1
+docker ps
 ```
 
-接続できず、エラーになります。アプリは 9000 番で待ち受けていますが、`-p 8080:8080` はコンテナの 8080 番に転送しているためです。
+`docker run` は成功し、`docker ps` でコンテナが動いている(`STATUS` が `Up`)ことを確認できます。ポートの指定がずれていても、Docker はエラーにしません。
+
+十数秒待ってアプリの起動が終わってから、API を呼び出します。
+
+```bash
+curl http://localhost:8081/api/info
+```
+
+接続はできても応答がなく、`curl: (52) Empty reply from server` や `curl: (56) Recv failure` のようなエラーになります。アプリは 9000 番で待ち受けていますが、`-p 8081:8080` はホストの 8081 番をコンテナの 8080 番に転送しているためです。
+
+ログを確認します。
 
 ```bash
 docker logs todo
+```
+
+アプリが `Tomcat started on port 9000` と出力していることを確認したら、コンテナを削除します。
+
+```bash
 docker rm -f todo
 ```
 
-ログで、アプリが `Tomcat started on port 9000` と出力していることを確認します。
-
 > **`EXPOSE` について**: Dockerfile に `EXPOSE 8080` と書いても、アプリが 8080 番で待ち受けるわけではありません。また、`EXPOSE` だけではホストからは接続できません。`EXPOSE` は「このイメージは 8080 番を使う」というドキュメントで、実際の転送は `-p` で指定します。
-> `docker run -P`(大文字)を使うと、`EXPOSE` で宣言したポートが、ホストの空いているポートに自動で割り当てられます。興味があれば `docker run -d --name todo -P todo-app:v1` を実行し、`docker port todo` で割り当てられたポートを確認してください。
+> `docker run -P`(大文字)を使うと、`EXPOSE` で宣言したポートが、ホストの空いているポートに自動で割り当てられます。興味があれば次のコマンドで試してください。最後の `docker rm -f todo` を忘れると、5-4 で同じ名前のコンテナを起動できなくなります。
+>
+> ```bash
+> docker run -d --name todo -P todo-app:v1
+> docker port todo
+> docker rm -f todo
+> ```
 
 ### 5-4. 環境変数をファイルで渡す
 
@@ -260,8 +279,8 @@ PORT=8080
 `app/` の 1 つ上のディレクトリにあるファイルを指定して起動します。
 
 ```bash
-docker run -d --name todo --env-file ../app.env -p 8080:8080 todo-app:v1
-curl http://localhost:8080/api/info
+docker run -d --name todo --env-file ../app.env -p 8081:8080 todo-app:v1
+curl http://localhost:8081/api/info
 docker rm -f todo
 ```
 
@@ -388,7 +407,7 @@ git restore src/main/resources/static/index.html
 |---|---|
 | `Cannot connect to the Docker daemon` | Docker Desktop が起動しているか確認します |
 | `failed to read dockerfile: open Dockerfile: no such file or directory` | `app/` ディレクトリで実行しているか、ファイル名が `Dockerfile`(拡張子なし)か確認します |
-| `Bind for 0.0.0.0:8080 failed: port is already allocated` | 同じポートを使うコンテナが残っています。`docker ps -a` で確認し、`docker rm -f` で削除します。モジュール 1 のアプリがホストで動いていないかも確認します |
+| `Bind for 0.0.0.0:8081 failed: port is already allocated` | 同じポートを使うコンテナが残っています。`docker ps -a` で確認し、`docker rm -f` で削除します。モジュール 1 のアプリがホストで動いていないかも確認します |
 | `Conflict. The container name "/todo" is already in use` | 同じ名前のコンテナが残っています。`docker rm -f todo` で削除します |
 | `mvn package` で依存ライブラリのダウンロードに失敗する | プロキシ環境の場合、Maven のプロキシ設定が必要です。講師に確認してください |
 | ブラウザーで画面が表示されない | `docker logs todo` で `Started TodoApplication` が出ているか確認します。起動に数秒〜十数秒かかります |
