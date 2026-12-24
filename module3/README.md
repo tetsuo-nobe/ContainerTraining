@@ -88,10 +88,12 @@ docker image ls todo-app
 
 | 操作 | Linux / macOS | Windows (PowerShell) |
 |---|---|---|
-| ソースを 1 行変える | `echo "<!-- $(date) -->" >> src/main/resources/static/index.html` | `Add-Content src\main\resources\static\index.html "<!-- $(Get-Date -Format o) -->"` |
-| pom.xml を変える(依存ライブラリの追加や更新を想定) | `echo "<!-- $(date) -->" >> pom.xml` | `Add-Content pom.xml "<!-- $(Get-Date -Format o) -->"` |
+| ソースを 1 行変える | `echo '<!--' "$(date)" '-->' >> src/main/resources/static/index.html` | `Add-Content src\main\resources\static\index.html "<!-- $(Get-Date -Format o) -->"` |
+| pom.xml を変える(依存ライブラリの追加や更新を想定) | `echo '<!--' "$(date)" '-->' >> pom.xml` | `Add-Content pom.xml "<!-- $(Get-Date -Format o) -->"` |
 
 追加したコメントは、手順 8 でまとめて元に戻します。
+
+> **Linux / macOS の注意**: bash では、`"` で囲んだ文字列の中の `!` が、コマンド履歴を呼び出す記号として扱われます。`echo "<!-- $(date) -->"` と書くと `event not found` というエラーになるため、`<!--` と `-->` は `'` で囲んでいます。
 
 ## 手順 2: レイヤーキャッシュの動きを確かめる
 
@@ -283,29 +285,76 @@ Measure-Command { docker build -t todo-app:v2 . | Out-Default } | Select-Object 
 
 ソースは頻繁に変わりますが、依存ライブラリを定義した `pom.xml` はあまり変わりません。変わりにくいものを先に、変わりやすいものを後に置くと、キャッシュが使われる範囲が広がります。
 
-`Dockerfile` の `COPY . .` と `RUN mvn -B package -DskipTests` の 2 行を、次の 4 行に置き換えます。それ以外の行は変えません。
+`app/Dockerfile` をエディターで開きます。書き換えるのは、`WORKDIR /app` と `ENV APP_TITLE=...` の間にある、次の部分です(コメントを含めて 5 行)。
 
 ```dockerfile
-# 変更前
+# ビルドコンテキスト(docker build に渡したディレクトリ)の内容をすべてコピーする
 COPY . .
-RUN mvn -B package -DskipTests
 
-# 変更後
-COPY pom.xml .
-RUN mvn -B dependency:go-offline
-COPY src ./src
+# アプリをビルドして target/app.jar を作る
 RUN mvn -B package -DskipTests
 ```
 
-| 行 | 役割 |
+この 5 行を削除し、同じ場所に次の内容を貼り付けます。
+
+```dockerfile
+# (1) 依存関係を定義した pom.xml だけを先にコピーする
+COPY pom.xml .
+
+# (2) 依存ライブラリを取得する(pom.xml が変わらない限り、キャッシュが使われる)
+RUN mvn -B dependency:go-offline
+
+# (3) ソースコードをコピーする(ソースを変えても、ここから下だけが実行し直される)
+COPY src ./src
+
+# (4) アプリをビルドする
+RUN mvn -B package -DskipTests
+```
+
+`FROM`、`WORKDIR`、`ENV`、`EXPOSE`、`CMD` の行は変えません。書き換えた後の Dockerfile 全体は次のようになります。
+
+```dockerfile
+# モジュール2: 素朴な Dockerfile
+# 以降のモジュールで改善するときの比較の基準にする。
+
+# ベースイメージ: Maven と JDK 21 が入った公式イメージ(Ubuntu ベース)
+FROM maven:3.9.16-eclipse-temurin-21
+
+# 以降の命令を実行するディレクトリ(なければ作成される)
+WORKDIR /app
+
+# (1) 依存関係を定義した pom.xml だけを先にコピーする
+COPY pom.xml .
+
+# (2) 依存ライブラリを取得する(pom.xml が変わらない限り、キャッシュが使われる)
+RUN mvn -B dependency:go-offline
+
+# (3) ソースコードをコピーする(ソースを変えても、ここから下だけが実行し直される)
+COPY src ./src
+
+# (4) アプリをビルドする
+RUN mvn -B package -DskipTests
+
+# 画面タイトルの既定値。docker run -e APP_TITLE=... で上書きできる
+ENV APP_TITLE="ToDo App (Docker)"
+
+# アプリが待ち受けるポートの宣言(ドキュメントとしての役割。ポートは公開されない)
+EXPOSE 8081
+
+# コンテナ起動時に実行するコマンド(exec 形式)
+CMD ["java", "-jar", "target/app.jar"]
+```
+
+変更前と比べると、`COPY . .` が `COPY pom.xml .` と `COPY src ./src` の 2 つに分かれ、その間に `RUN mvn -B dependency:go-offline` が入りました。
+
+| 命令 | 役割 |
 |---|---|
 | `COPY pom.xml .` | 依存関係を定義した `pom.xml` だけをコピーする |
 | `RUN mvn -B dependency:go-offline` | `pom.xml` に書かれた依存ライブラリと Maven のプラグインをダウンロードする。`pom.xml` が変わらない限りキャッシュが使われる |
 | `COPY src ./src` | ソースコードをコピーする |
-| `RUN mvn -B package -DskipTests` | ダウンロード済みのライブラリを使ってビルドする |
+| `RUN mvn -B package -DskipTests` | ダウンロード済みのライブラリを使ってビルドする(変更前と同じ命令) |
 
-書き換えた後の Dockerfile は `solution/dockerfiles/Dockerfile.v3` と同じになります(コメントを除く)。
-
+書き換えた後の Dockerfile の命令は、`solution/dockerfiles/Dockerfile.v3` と同じです(コメントの書き方は少し違います)。
 ### 4-2. ビルドして、ソースを変えて再ビルドする
 
 `todo-app:v3` としてビルドします。初回は依存ライブラリのダウンロードがあるので時間がかかります。
@@ -318,7 +367,7 @@ docker build -t todo-app:v3 .
 
 ```bash
 # Linux / macOS
-echo "<!-- $(date) -->" >> src/main/resources/static/index.html
+echo '<!--' "$(date)" '-->' >> src/main/resources/static/index.html
 time docker build -t todo-app:v3 .
 ```
 
@@ -338,7 +387,7 @@ Measure-Command { docker build -t todo-app:v3 . | Out-Default } | Select-Object 
 
 ```bash
 # Linux / macOS
-echo "<!-- $(date) -->" >> pom.xml
+echo '<!--' "$(date)" '-->' >> pom.xml
 time docker build -t todo-app:v3 .
 ```
 
@@ -358,20 +407,67 @@ Measure-Command { docker build -t todo-app:v3 . | Out-Default } | Select-Object 
 
 BuildKit のキャッシュマウント(`RUN --mount=type=cache`)を使うと、指定したディレクトリを、ビルドをまたいで再利用するキャッシュにできます。Maven がライブラリを保存する `/root/.m2` をキャッシュにすれば、レイヤーが実行し直されても、ダウンロード済みのライブラリは再利用されます。
 
-`Dockerfile` の 2 つの `RUN` 命令に、`--mount=type=cache,target=/root/.m2` を追加します。
+手順 4-1 で書き換えた `app/Dockerfile` を開きます。変更するのは、`RUN mvn` で始まる 2 つの行だけです。どちらの行も、`RUN` と `mvn` の間に `--mount=type=cache,target=/root/.m2 ` (最後にスペース 1 つ)を挿入します。
+
+**1 か所目**: 手順 4-1 の (2) の行
 
 ```dockerfile
 # 変更前
 RUN mvn -B dependency:go-offline
-RUN mvn -B package -DskipTests
 
 # 変更後
 RUN --mount=type=cache,target=/root/.m2 mvn -B dependency:go-offline
+```
+
+**2 か所目**: 手順 4-1 の (4) の行
+
+```dockerfile
+# 変更前
+RUN mvn -B package -DskipTests
+
+# 変更後
 RUN --mount=type=cache,target=/root/.m2 mvn -B package -DskipTests
 ```
 
-書き換えた後の Dockerfile は `solution/dockerfiles/Dockerfile.v4` と同じになります(コメントを除く)。
+`--mount=type=cache,target=/root/.m2` は、「この `RUN` の実行中、`/root/.m2` にキャッシュをマウントする」という指定です。`mvn` から後ろのコマンドは変えません。コメントの行と、ほかの命令の行も変えません。
 
+書き換えた後の Dockerfile 全体は次のようになります。変わったのは `RUN` の 2 行だけです。
+
+```dockerfile
+# モジュール2: 素朴な Dockerfile
+# 以降のモジュールで改善するときの比較の基準にする。
+
+# ベースイメージ: Maven と JDK 21 が入った公式イメージ(Ubuntu ベース)
+FROM maven:3.9.16-eclipse-temurin-21
+
+# 以降の命令を実行するディレクトリ(なければ作成される)
+WORKDIR /app
+
+# (1) 依存関係を定義した pom.xml だけを先にコピーする
+COPY pom.xml .
+
+# (2) 依存ライブラリを取得する(pom.xml が変わらない限り、キャッシュが使われる)
+RUN --mount=type=cache,target=/root/.m2 mvn -B dependency:go-offline
+
+# (3) ソースコードをコピーする(ソースを変えても、ここから下だけが実行し直される)
+COPY src ./src
+
+# (4) アプリをビルドする
+RUN --mount=type=cache,target=/root/.m2 mvn -B package -DskipTests
+
+# 画面タイトルの既定値。docker run -e APP_TITLE=... で上書きできる
+ENV APP_TITLE="ToDo App (Docker)"
+
+# アプリが待ち受けるポートの宣言(ドキュメントとしての役割。ポートは公開されない)
+EXPOSE 8081
+
+# コンテナ起動時に実行するコマンド(exec 形式)
+CMD ["java", "-jar", "target/app.jar"]
+```
+
+書き換えた後の Dockerfile の命令は、`solution/dockerfiles/Dockerfile.v4` と同じです(コメントの書き方は少し違います)。
+
+レイヤーキャッシュとキャッシュマウントの違いは次のとおりです。
 | 項目 | レイヤーキャッシュ | キャッシュマウント |
 |---|---|---|
 | 再利用されるもの | 命令の実行結果(レイヤー)全体 | 指定したディレクトリの中身 |
@@ -390,7 +486,7 @@ docker build -t todo-app:v4 .
 
 ```bash
 # Linux / macOS
-echo "<!-- $(date) -->" >> src/main/resources/static/index.html
+echo '<!--' "$(date)" '-->' >> src/main/resources/static/index.html
 time docker build -t todo-app:v4 .
 ```
 
@@ -406,7 +502,7 @@ Measure-Command { docker build -t todo-app:v4 . | Out-Default } | Select-Object 
 
 ```bash
 # Linux / macOS
-echo "<!-- $(date) -->" >> pom.xml
+echo '<!--' "$(date)" '-->' >> pom.xml
 time docker build -t todo-app:v4 .
 ```
 
@@ -447,7 +543,7 @@ docker buildx du
 
 ここまでのイメージには、アプリの実行に必要ない JDK、Maven、ソースコードが含まれています。マルチステージビルドを使うと、1 つの Dockerfile に複数の `FROM` を書き、前のステージで作ったファイルだけを最後のイメージにコピーできます。
 
-`Dockerfile` を次の内容に書き換えます。
+`app/Dockerfile` の内容をすべて削除し、次の内容に置き換えます。
 
 ```dockerfile
 # ---- ビルドステージ: JDK と Maven で JAR を作る ----
@@ -498,7 +594,7 @@ docker build -t todo-app:v5 .
 
 ```bash
 # Linux / macOS
-echo "<!-- $(date) -->" >> src/main/resources/static/index.html
+echo '<!--' "$(date)" '-->' >> src/main/resources/static/index.html
 time docker build -t todo-app:v5 .
 ```
 
@@ -512,7 +608,7 @@ pom.xml を変えて再ビルドし、時間を「pom.xml を変えて再ビル�
 
 ```bash
 # Linux / macOS
-echo "<!-- $(date) -->" >> pom.xml
+echo '<!--' "$(date)" '-->' >> pom.xml
 time docker build -t todo-app:v5 .
 ```
 
