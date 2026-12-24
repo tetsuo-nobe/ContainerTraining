@@ -1,0 +1,25 @@
+# モジュール3 手順 4: 依存ライブラリの取得とソースのコピーを分ける
+
+FROM maven:3.9.16-eclipse-temurin-21
+
+WORKDIR /app
+
+# (1) 依存関係を定義した pom.xml だけを先にコピーする
+COPY pom.xml .
+
+# (2) 依存ライブラリを取得する
+#     pom.xml が変わらない限り、このレイヤーはキャッシュが使われる
+RUN mvn -B dependency:go-offline
+
+# (3) ソースコードをコピーする
+#     ソースを変えても、ここから下だけが実行し直される
+COPY src ./src
+
+# (4) アプリをビルドする
+RUN mvn -B package -DskipTests
+
+ENV APP_TITLE="ToDo App (Docker)"
+
+EXPOSE 8081
+
+CMD ["java", "-jar", "target/app.jar"]
