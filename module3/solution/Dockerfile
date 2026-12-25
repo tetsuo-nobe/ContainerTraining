@@ -8,11 +8,11 @@ WORKDIR /app
 
 # 依存関係の定義を先にコピーし、依存ライブラリを取得する
 COPY pom.xml .
-RUN --mount=type=cache,target=/root/.m2 mvn -B dependency:go-offline
+RUN mvn -B dependency:go-offline
 
 # ソースコードをコピーしてビルドする
 COPY src ./src
-RUN --mount=type=cache,target=/root/.m2 mvn -B package -DskipTests
+RUN mvn -B package -DskipTests
 
 # ---- 実行ステージ: JRE だけのイメージに JAR をコピーする ----
 FROM eclipse-temurin:21.0.13_9-jre

@@ -3,18 +3,19 @@
 ## 目的
 
 モジュール 2 の素朴な Dockerfile は、ソースを 1 行変えるだけで依存ライブラリのダウンロードからやり直していました。
-このハンズオンでは、レイヤーキャッシュが効く条件と効かなくなる条件を確かめ、次の 4 つの方法で再ビルドの時間を短くします。
+このハンズオンでは、レイヤーキャッシュが効く条件と効かなくなる条件を確かめ、次の 3 つの方法で再ビルドの時間を短くしたり、イメージを小さくしたりします。
 
 1. `.dockerignore` で、ビルドに不要なファイルをビルドコンテキストから除外する
 2. 依存ライブラリの取得を先に、ソースのコピーを後にする
-3. BuildKit のキャッシュマウントで、ダウンロード済みのライブラリを再利用する
-4. マルチステージビルドで、ビルド用と実行用のイメージを分ける
+3. マルチステージビルドで、ビルド用と実行用のイメージを分ける
+
+BuildKit のキャッシュマウントは、実際には試さず、考え方だけを説明します(手順 4-4)。
 
 改善の前後でビルド時間を計測し、効果を数値で確認します。
 
 ## 所要時間
 
-約 75 分
+約 60 分
 
 ## 前提
 
@@ -24,14 +25,6 @@
 - `curl` が使えること(Windows の PowerShell では `curl.exe` と入力します)
 - ブラウザーでアプリを開く方法は、モジュール 2 の「ブラウザーでアプリを開く方法」を参照してください。code-server 環境では `https://<code-server のドメイン>/proxy/<ポート>/` を使います
 
-次のコマンドで、BuildKit が使えることを確認します。手順 5 のキャッシュマウントは BuildKit の機能です。
-
-```bash
-docker buildx version
-```
-
-`github.com/docker/buildx v0.xx.x ...` のようにバージョンが表示されれば問題ありません。`docker: 'buildx' is not a docker command.` と表示される場合は、講師に連絡してください。
-
 ## フォルダ構成
 
 ```
@@ -39,11 +32,11 @@ module3/
 ├── README.md        このファイル
 ├── app/             ハンズオンで使うアプリ(module2/solution と同じ内容。素朴な Dockerfile を含む)
 └── solution/        完成形(答え合わせ用。モジュール 4 はこちらを基に進める)
-    ├── Dockerfile           手順 6 のマルチステージビルド(完成形)
+    ├── Dockerfile           手順 5 のマルチステージビルド(完成形)
     ├── .dockerignore        手順 3 で作るファイル
     └── dockerfiles/
-        ├── Dockerfile.v3    手順 4 の Dockerfile
-        └── Dockerfile.v4    手順 5 の Dockerfile
+        ├── Dockerfile.v3             手順 4 の Dockerfile
+        └── Dockerfile.cache-mount    手順 4-4 の説明で使う参考用の Dockerfile(実行しない)
 ```
 
 ## このハンズオンで作るイメージ
@@ -51,25 +44,24 @@ module3/
 | タグ | 内容 | 手順 |
 |---|---|---|
 | `todo-app:v1` | モジュール 2 の素朴な Dockerfile。**このハンズオンでは作り直さず、そのまま残す** | (モジュール 2) |
-| `todo-app:cache-test` | 手順 2〜3 でキャッシュの動きを確かめるための一時的なイメージ。手順 8 で削除する | 手順 2、3 |
+| `todo-app:cache-test` | 手順 2〜3 でキャッシュの動きを確かめるための一時的なイメージ。手順 7 で削除する | 手順 2、3 |
 | `todo-app:v2` | v1 に `.dockerignore` を追加 | 手順 3 |
 | `todo-app:v3` | 依存ライブラリの取得とソースのコピーを分ける | 手順 4 |
-| `todo-app:v4` | v3 にキャッシュマウントを追加 | 手順 5 |
-| `todo-app:v5` | v4 をマルチステージビルドにする | 手順 6 |
+| `todo-app:v4` | v3 をマルチステージビルドにする | 手順 5 |
 
 ## 計測記録シート
 
-モジュール 2 の計測記録シートの値を v1 の列に転記し、このハンズオンで計測した値を v3、v4、v5 の列に記録します。
+モジュール 2 の計測記録シートの値を v1 の列に転記し、このハンズオンで計測した値を v3、v4 の列に記録します。
 
-| 計測項目 | v1 (モジュール 2 の値) | v3 | v4 | v5 |
-|---|---|---|---|---|
-| イメージサイズ | | | | |
-| ビルド時間(キャッシュなし) | | (計測しない) | (計測しない) | |
-| ビルド時間(ソースを 1 行変えて再ビルド) | | | | |
-| ビルド時間(pom.xml を変えて再ビルド) | (ソースを 1 行変えたときと同じ) | | | |
-| レイヤー数 | | (計測しない) | (計測しない) | |
+| 計測項目 | v1 (モジュール 2 の値) | v3 | v4 |
+|---|---|---|---|
+| イメージサイズ | | | |
+| ビルド時間(キャッシュなし) | | (計測しない) | |
+| ビルド時間(ソースを 1 行変えて再ビルド) | | | |
+| ビルド時間(pom.xml を変えて再ビルド) | (ソースを 1 行変えたときと同じ) | | |
+| レイヤー数 | | (計測しない) | |
 
-「ビルド時間(キャッシュなし)」と「レイヤー数」は、出発点の v1 と到達点の v5 だけを手順 7 で計測します。
+「ビルド時間(キャッシュなし)」と「レイヤー数」は、出発点の v1 と到達点の v4 だけを手順 6 で計測します。
 ビルド時間は、Linux / macOS では `time` の `real`、Windows では `Measure-Command` の `TotalSeconds` を記録します。
 ---
 
@@ -94,7 +86,7 @@ docker image ls todo-app
 | ソースを 1 行変える | `echo '<!--' "$(date)" '-->' >> src/main/resources/static/index.html` | `Add-Content src\main\resources\static\index.html "<!-- $(Get-Date -Format o) -->"` |
 | pom.xml を変える(依存ライブラリの追加や更新を想定) | `echo '<!--' "$(date)" '-->' >> pom.xml` | `Add-Content pom.xml "<!-- $(Get-Date -Format o) -->"` |
 
-追加したコメントは、手順 8 でまとめて元に戻します。
+追加したコメントは、手順 7 でまとめて元に戻します。
 
 > **Linux / macOS の注意**: bash では、`"` で囲んだ文字列の中の `!` が、コマンド履歴を呼び出す記号として扱われます。`echo "<!-- $(date) -->"` と書くと `event not found` というエラーになるため、`<!--` と `-->` は `'` で囲んでいます。
 
@@ -402,17 +394,17 @@ Measure-Command { docker build -t todo-app:v3 . | Out-Default } | Select-Object 
 
 `COPY pom.xml .` から後がすべて実行し直され、依存ライブラリをすべてダウンロードし直します。時間を「pom.xml を変えて再ビルド」の v3 の列に記録します。
 
-> 追加したのはコメント 1 行だけですが、Docker にはファイルの内容が変わったことしかわかりません。依存ライブラリを 1 つ追加しただけでも、すべてのライブラリをダウンロードし直すことになります。これを手順 5 で直します。
+> 追加したのはコメント 1 行だけですが、Docker にはファイルの内容が変わったことしかわかりません。依存ライブラリを 1 つ追加しただけでも、すべてのライブラリをダウンロードし直すことになります。これを次の 4-4 で説明します。
 
-## 手順 5: キャッシュマウントでダウンロード済みのライブラリを再利用する
+### 4-4. 【説明のみ】キャッシュマウントでダウンロード済みのライブラリを再利用する
 
-### 5-1. Dockerfile を書き換える
+この節は説明だけです。コマンドは実行しません。
 
-BuildKit のキャッシュマウント(`RUN --mount=type=cache`)を使うと、指定したディレクトリを、ビルドをまたいで再利用するキャッシュにできます。Maven がライブラリを保存する `/root/.m2` をキャッシュにすれば、レイヤーが実行し直されても、ダウンロード済みのライブラリは再利用されます。
+4-3 では、`pom.xml` を 1 行変えただけで、すべての依存ライブラリをダウンロードし直しました。レイヤーキャッシュは、命令と入力が前回と同じ場合にだけ使われるためです。
 
-手順 4-1 で書き換えた `app/Dockerfile` を開きます。変更するのは、`RUN mvn` で始まる 2 つの行だけです。どちらの行も、`RUN` と `mvn` の間に `--mount=type=cache,target=/root/.m2 ` (最後にスペース 1 つ)を挿入します。
+BuildKit の**キャッシュマウント**を使うと、この問題を減らせます。キャッシュマウントは、`RUN` 命令の実行中だけ、指定したディレクトリに、ビルドをまたいで残るキャッシュを割り当てる機能です。Maven がライブラリを保存する `/root/.m2` をキャッシュにすると、`pom.xml` が変わって `RUN` 命令が実行し直されても、ダウンロード済みのライブラリは再利用されます。
 
-**1 か所目**: 手順 4-1 の (2) の行
+Dockerfile の書き方は、`RUN` と `mvn` の間に `--mount=type=cache,target=/root/.m2` を入れるだけです。
 
 ```dockerfile
 # 変更前
@@ -422,127 +414,24 @@ RUN mvn -B dependency:go-offline
 RUN --mount=type=cache,target=/root/.m2 mvn -B dependency:go-offline
 ```
 
-**2 か所目**: 手順 4-1 の (4) の行
+参考用の Dockerfile 全体は、`solution/dockerfiles/Dockerfile.cache-mount` にあります。
 
-```dockerfile
-# 変更前
-RUN mvn -B package -DskipTests
+レイヤーキャッシュとキャッシュマウントの違いは、次のとおりです。
 
-# 変更後
-RUN --mount=type=cache,target=/root/.m2 mvn -B package -DskipTests
-```
-
-`--mount=type=cache,target=/root/.m2` は、「この `RUN` の実行中、`/root/.m2` にキャッシュをマウントする」という指定です。`mvn` から後ろのコマンドは変えません。コメントの行と、ほかの命令の行も変えません。
-
-書き換えた後の Dockerfile 全体は次のようになります。変わったのは `RUN` の 2 行だけです。
-
-```dockerfile
-# モジュール2: 素朴な Dockerfile
-# 以降のモジュールで改善するときの比較の基準にする。
-
-# ベースイメージ: Maven と JDK 21 が入った公式イメージ(Ubuntu ベース)
-FROM maven:3.9.16-eclipse-temurin-21
-
-# 以降の命令を実行するディレクトリ(なければ作成される)
-WORKDIR /app
-
-# (1) 依存関係を定義した pom.xml だけを先にコピーする
-COPY pom.xml .
-
-# (2) 依存ライブラリを取得する(pom.xml が変わらない限り、キャッシュが使われる)
-RUN --mount=type=cache,target=/root/.m2 mvn -B dependency:go-offline
-
-# (3) ソースコードをコピーする(ソースを変えても、ここから下だけが実行し直される)
-COPY src ./src
-
-# (4) アプリをビルドする
-RUN --mount=type=cache,target=/root/.m2 mvn -B package -DskipTests
-
-# 画面タイトルの既定値。docker run -e APP_TITLE=... で上書きできる
-ENV APP_TITLE="ToDo App (Docker)"
-
-# アプリが待ち受けるポートの宣言(ドキュメントとしての役割。ポートは公開されない)
-EXPOSE 8081
-
-# コンテナ起動時に実行するコマンド(exec 形式)
-CMD ["java", "-jar", "target/app.jar"]
-```
-
-書き換えた後の Dockerfile の命令は、`solution/dockerfiles/Dockerfile.v4` と同じです(コメントの書き方は少し違います)。
-
-レイヤーキャッシュとキャッシュマウントの違いは次のとおりです。
 | 項目 | レイヤーキャッシュ | キャッシュマウント |
 |---|---|---|
 | 再利用されるもの | 命令の実行結果(レイヤー)全体 | 指定したディレクトリの中身 |
 | 使える条件 | 命令と入力が前回とまったく同じ | 命令が実行し直されても使える |
 | イメージに含まれるか | 含まれる | 含まれない |
 
-### 5-2. ビルドして、pom.xml を変えて再ビルドする
+使うときの注意点は、次のとおりです。
 
-`todo-app:v4` としてビルドします。初回はキャッシュが空なので、依存ライブラリをすべてダウンロードします。
+- BuildKit が必要です。古い Docker や、BuildKit を使わない設定では動きません。
+- キャッシュはビルドするマシンの中にだけあります。別のマシンでは、また最初からダウンロードします。
+- `docker build --no-cache` では、キャッシュマウントの中身は消えません。消すには `docker builder prune` を使います。
+## 手順 5: マルチステージビルドで実行用のイメージを分ける
 
-```bash
-docker build -t todo-app:v4 .
-```
-
-ソースを 1 行変えて再ビルドし、時間を「ソースを 1 行変えて再ビルド」の v4 の列に記録します。
-
-```bash
-# Linux / macOS
-echo '<!--' "$(date)" '-->' >> src/main/resources/static/index.html
-time docker build -t todo-app:v4 .
-```
-
-```powershell
-# Windows (PowerShell)
-Add-Content src\main\resources\static\index.html "<!-- $(Get-Date -Format o) -->"
-Measure-Command { docker build -t todo-app:v4 . | Out-Default } | Select-Object TotalSeconds
-```
-
-`mvn package` のステップで、4-2 ではダウンロードされていたファイルも、キャッシュから使われるようになります。
-
-次に、pom.xml を変えて再ビルドし、時間を「pom.xml を変えて再ビルド」の v4 の列に記録します。
-
-```bash
-# Linux / macOS
-echo '<!--' "$(date)" '-->' >> pom.xml
-time docker build -t todo-app:v4 .
-```
-
-```powershell
-# Windows (PowerShell)
-Add-Content pom.xml "<!-- $(Get-Date -Format o) -->"
-Measure-Command { docker build -t todo-app:v4 . | Out-Default } | Select-Object TotalSeconds
-```
-
-`RUN --mount=type=cache,target=/root/.m2 mvn -B dependency:go-offline` は実行し直されますが、ライブラリはキャッシュにあるため、ダウンロードはほとんど発生しません。4-3 の v3 の時間と比べてください。
-
-### 5-3. キャッシュはどこにあるか
-
-キャッシュマウントの中身は、イメージではなく、Docker のビルドキャッシュに保存されます。イメージの中の `/root/.m2` を確認します。
-
-```bash
-docker run --rm todo-app:v3 du -sh /root/.m2
-docker run --rm todo-app:v4 du -sh /root/.m2
-```
-
-v3 では数十 MB 以上のライブラリがイメージに入っています。v4 ではほとんど空です(ディレクトリがないというエラーになる場合もあります)。イメージのサイズも比べ、「イメージサイズ」の v3 と v4 の列に記録します。
-
-```bash
-docker image ls todo-app
-```
-
-ビルドキャッシュの使用量は次のコマンドで確認できます。
-
-```bash
-docker buildx du
-```
-
-> `docker build --no-cache` はレイヤーキャッシュを使わずにビルドしますが、キャッシュマウントの中身は消しません。キャッシュマウントも含めてビルドキャッシュを消すには `docker builder prune` を使います。
-
-## 手順 6: マルチステージビルドで実行用のイメージを分ける
-
-### 6-1. Dockerfile を書き換える
+### 5-1. Dockerfile を書き換える
 
 ここまでのイメージには、アプリの実行に必要ない JDK、Maven、ソースコードが含まれています。マルチステージビルドを使うと、1 つの Dockerfile に複数の `FROM` を書き、前のステージで作ったファイルだけを最後のイメージにコピーできます。
 
@@ -555,10 +444,10 @@ FROM maven:3.9.16-eclipse-temurin-21 AS build
 WORKDIR /app
 
 COPY pom.xml .
-RUN --mount=type=cache,target=/root/.m2 mvn -B dependency:go-offline
+RUN mvn -B dependency:go-offline
 
 COPY src ./src
-RUN --mount=type=cache,target=/root/.m2 mvn -B package -DskipTests
+RUN mvn -B package -DskipTests
 
 # ---- 実行ステージ: JRE だけのイメージに JAR をコピーする ----
 FROM eclipse-temurin:21.0.13_9-jre
@@ -585,43 +474,43 @@ CMD ["java", "-jar", "app.jar"]
 
 完成形は `solution/Dockerfile` です。
 
-### 6-2. ビルドして確かめる
+### 5-2. ビルドして確かめる
 
-`todo-app:v5` としてビルドします。実行ステージのベースイメージを初めて使うので、そのダウンロードに時間がかかります。
+`todo-app:v4` としてビルドします。実行ステージのベースイメージを初めて使うので、そのダウンロードに時間がかかります。
 
 ```bash
-docker build -t todo-app:v5 .
+docker build -t todo-app:v4 .
 ```
 
-ソースを 1 行変えて再ビルドし、時間を「ソースを 1 行変えて再ビルド」の v5 の列に記録します。
+ソースを 1 行変えて再ビルドし、時間を「ソースを 1 行変えて再ビルド」の v4 の列に記録します。
 
 ```bash
 # Linux / macOS
 echo '<!--' "$(date)" '-->' >> src/main/resources/static/index.html
-time docker build -t todo-app:v5 .
+time docker build -t todo-app:v4 .
 ```
 
 ```powershell
 # Windows (PowerShell)
 Add-Content src\main\resources\static\index.html "<!-- $(Get-Date -Format o) -->"
-Measure-Command { docker build -t todo-app:v5 . | Out-Default } | Select-Object TotalSeconds
+Measure-Command { docker build -t todo-app:v4 . | Out-Default } | Select-Object TotalSeconds
 ```
 
-pom.xml を変えて再ビルドし、時間を「pom.xml を変えて再ビルド」の v5 の列に記録します。
+pom.xml を変えて再ビルドし、時間を「pom.xml を変えて再ビルド」の v4 の列に記録します。
 
 ```bash
 # Linux / macOS
 echo '<!--' "$(date)" '-->' >> pom.xml
-time docker build -t todo-app:v5 .
+time docker build -t todo-app:v4 .
 ```
 
 ```powershell
 # Windows (PowerShell)
 Add-Content pom.xml "<!-- $(Get-Date -Format o) -->"
-Measure-Command { docker build -t todo-app:v5 . | Out-Default } | Select-Object TotalSeconds
+Measure-Command { docker build -t todo-app:v4 . | Out-Default } | Select-Object TotalSeconds
 ```
 
-イメージのサイズを確認し、「イメージサイズ」の v5 の列に記録します。
+イメージのサイズを確認し、「イメージサイズ」の v4 の列に記録します。
 
 ```bash
 docker image ls todo-app
@@ -630,16 +519,16 @@ docker image ls todo-app
 イメージの中に、JAR 以外のものがないことを確認します。
 
 ```bash
-docker run --rm todo-app:v5 ls -la /app
-docker run --rm todo-app:v5 sh -c "which mvn || echo 'mvn not found'"
+docker run --rm todo-app:v4 ls -la /app
+docker run --rm todo-app:v4 sh -c "which mvn || echo 'mvn not found'"
 ```
 
 2 つ目のコマンドで `mvn not found` と表示されれば、Maven がイメージに入っていないことを確認できます。
 
-### 6-3. アプリが動くことを確かめる
+### 5-3. アプリが動くことを確かめる
 
 ```bash
-docker run -d --name todo -p 8081:8081 todo-app:v5
+docker run -d --name todo -p 8081:8081 todo-app:v4
 ```
 
 十数秒待ってアプリの起動が終わってから、API を呼び出します。
@@ -656,49 +545,47 @@ docker rm -f todo
 
 > マルチステージビルドの効果は、イメージが小さくなることだけではありません。ビルドに使うツールが実行用のイメージに入らないので、攻撃に使われるおそれのあるものを減らせます。ベースイメージの選び方と軽量化はモジュール 4 で、セキュリティはモジュール 5 で詳しく扱います。
 
-## 手順 7: 結果を比べる
+## 手順 6: 結果を比べる
 
 ここまでの計測結果を、計測記録シートにまとめます。
 
-### 7-1. v5 のキャッシュなしのビルド時間とレイヤー数を計測する
+### 6-1. v4 のキャッシュなしのビルド時間とレイヤー数を計測する
 
-出発点の v1(モジュール 2 の値)と比べるために、v5 のキャッシュなしのビルド時間とレイヤー数を計測します。
+出発点の v1(モジュール 2 の値)と比べるために、v4 のキャッシュなしのビルド時間とレイヤー数を計測します。
 
 ```bash
 # Linux / macOS
-time docker build --no-cache -t todo-app:v5 .
+time docker build --no-cache -t todo-app:v4 .
 ```
 
 ```powershell
 # Windows (PowerShell)
-Measure-Command { docker build --no-cache -t todo-app:v5 . | Out-Default } | Select-Object TotalSeconds
+Measure-Command { docker build --no-cache -t todo-app:v4 . | Out-Default } | Select-Object TotalSeconds
 ```
 
-時間を「ビルド時間(キャッシュなし)」の v5 の列に記録します。
+時間を「ビルド時間(キャッシュなし)」の v4 の列に記録します。
 
-> `--no-cache` はレイヤーキャッシュを使わない指定で、キャッシュマウントの中身は消しません。このため、v5 は v1 より短い時間で終わります。v1 は、依存ライブラリをすべてダウンロードしています。
+> v4 のキャッシュなしのビルドは、v1 と同程度の時間がかかります。どちらも、依存ライブラリをすべてダウンロードするためです。
 
-レイヤーを確認します。モジュール 2 と同じく、`SIZE` が 0B 以外の行の数を「レイヤー数」の v5 の列に記録します。
+レイヤーを確認します。モジュール 2 と同じく、`SIZE` が 0B 以外の行の数を「レイヤー数」の v4 の列に記録します。
 
 ```bash
 docker history todo-app:v1
-docker history todo-app:v5
+docker history todo-app:v4
 ```
 
-v5 では、実行ステージのレイヤーだけが表示されます。ビルドステージ(JDK、Maven、ソース)のレイヤーは、イメージに含まれません。
+v4 では、実行ステージのレイヤーだけが表示されます。ビルドステージ(JDK、Maven、ソース)のレイヤーは、イメージに含まれません。
 
-### 7-2. 計測結果を比べる
+### 6-2. 計測結果を比べる
 
 次の点を振り返ります。
 
 | 比べるもの | 確かめること |
 |---|---|
 | v1 と v3 の「ビルド時間(ソースを 1 行変えて再ビルド)」 | 依存ライブラリの取得を先にすると、ソースの変更では依存ライブラリをダウンロードし直さない |
-| v3 と v4 の「ビルド時間(pom.xml を変えて再ビルド)」 | キャッシュマウントを使うと、pom.xml が変わってもダウンロード済みのライブラリを再利用できる |
-| v3 と v4 の「イメージサイズ」 | キャッシュマウントの中身はイメージに含まれない |
-| v1 と v5 の「イメージサイズ」と「レイヤー数」 | マルチステージビルドで、JDK、Maven、ソースがイメージからなくなる |
-
-## 手順 8: 後片付け
+| v3 と v4 の「ビルド時間(pom.xml を変えて再ビルド)」 | どちらも、pom.xml を変えると依存ライブラリをダウンロードし直す。この問題はキャッシュマウントで減らせる(4-4) |
+| v1 と v4 の「イメージサイズ」と「レイヤー数」 | マルチステージビルドで、JDK、Maven、ソースがイメージからなくなる |
+## 手順 7: 後片付け
 
 手順で追加したコメントを元に戻します。
 
@@ -718,14 +605,14 @@ rm -rf target
 Remove-Item target -Recurse -Force
 ```
 
-途中の段階のイメージを削除します。`todo-app:v1` と `todo-app:v5` は、モジュール 4 でサイズを比較するために残します。
+途中の段階のイメージを削除します。`todo-app:v1` と `todo-app:v4` は、モジュール 4 でサイズを比較するために残します。
 
 ```bash
-docker image rm todo-app:cache-test todo-app:v2 todo-app:v3 todo-app:v4
+docker image rm todo-app:cache-test todo-app:v2 todo-app:v3
 docker image ls todo-app
 ```
 
-`todo-app:v1` と `todo-app:v5` の 2 行が表示されれば問題ありません。`todo-app:v1` は、モジュール 2 で作ったままのイメージです。
+`todo-app:v1` と `todo-app:v4` の 2 行が表示されれば問題ありません。`todo-app:v1` は、モジュール 2 で作ったままのイメージです。
 
 ## まとめ
 
@@ -733,14 +620,12 @@ docker image ls todo-app
 |---|---|---|
 | `.dockerignore` | 不要なファイルによるキャッシュの無効化を防ぐ。ビルドコンテキストが小さくなる | ソースの変更によるキャッシュの無効化は防げない |
 | 依存ライブラリの取得を先にする | ソースを変えても、依存ライブラリのレイヤーはキャッシュが使われる | 依存関係の定義(pom.xml)を変えると、全部ダウンロードし直す |
-| キャッシュマウント | レイヤーが実行し直されても、ダウンロード済みのファイルを再利用する | BuildKit が必要。キャッシュはビルドするマシンにしかない |
 | マルチステージビルド | ビルド用のツールを実行用のイメージから除く。イメージが小さくなる | 実行ステージに必要なファイルを `COPY --from` で漏れなくコピーする |
 
 ## トラブルシューティング
 
 | 症状 | 対処 |
 |---|---|
-| `the --mount option requires BuildKit` | BuildKit が使われていません。`docker buildx version` で buildx が入っているか確認し、講師に連絡します |
 | `./mvnw: Permission denied` | `chmod +x mvnw` を実行します |
 | `./mvnw` で `JAVA_HOME is not defined` や `java: command not found` | JDK が入っていません。`java -version` で確認し、講師に連絡します |
 | 手順 3-3 で、2 回目のビルドが `CACHED` にならない | `.dockerignore` のファイル名(先頭の `.` を含む。拡張子なし)と置き場所(`app/` の直下)を確認します |
