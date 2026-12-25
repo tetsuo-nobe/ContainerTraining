@@ -50,7 +50,8 @@ module3/
 
 | タグ | 内容 | 手順 |
 |---|---|---|
-| `todo-app:v1` | モジュール 2 の素朴な Dockerfile | (モジュール 2) |
+| `todo-app:v1` | モジュール 2 の素朴な Dockerfile。**このハンズオンでは作り直さず、そのまま残す** | (モジュール 2) |
+| `todo-app:cache-test` | 手順 2〜3 でキャッシュの動きを確かめるための一時的なイメージ。手順 8 で削除する | 手順 2、3 |
 | `todo-app:v2` | v1 に `.dockerignore` を追加 | 手順 3 |
 | `todo-app:v3` | 依存ライブラリの取得とソースのコピーを分ける | 手順 4 |
 | `todo-app:v4` | v3 にキャッシュマウントを追加 | 手順 5 |
@@ -58,16 +59,18 @@ module3/
 
 ## 計測記録シート
 
-モジュール 2 の計測記録シートの値を v1 の列に転記し、このハンズオンで計測した値を記録します。
+モジュール 2 の計測記録シートの値を v1 の列に転記し、このハンズオンで計測した値を v3、v4、v5 の列に記録します。
 
-| 計測項目 | v1 | v3 | v4 | v5 |
+| 計測項目 | v1 (モジュール 2 の値) | v3 | v4 | v5 |
 |---|---|---|---|---|
-| ソースを 1 行変えて再ビルド | | | | |
-| pom.xml を変えて再ビルド | (ソースの変更と同じ) | | | |
 | イメージサイズ | | | | |
+| ビルド時間(キャッシュなし) | | (計測しない) | (計測しない) | |
+| ビルド時間(ソースを 1 行変えて再ビルド) | | | | |
+| ビルド時間(pom.xml を変えて再ビルド) | (ソースを 1 行変えたときと同じ) | | | |
+| レイヤー数 | | (計測しない) | (計測しない) | |
 
+「ビルド時間(キャッシュなし)」と「レイヤー数」は、出発点の v1 と到達点の v5 だけを手順 7 で計測します。
 ビルド時間は、Linux / macOS では `time` の `real`、Windows では `Measure-Command` の `TotalSeconds` を記録します。
-
 ---
 
 ## 手順 1: 準備
@@ -102,19 +105,19 @@ docker image ls todo-app
 `app/` には、モジュール 2 の完成形の Dockerfile が入っています。まず 1 回ビルドします。モジュール 2 とはビルドコンテキストの中身(Dockerfile のコメントなど)が少し違うため、`COPY . .` 以降が実行され、数分かかることがあります。
 
 ```bash
-docker build -t todo-app:v1 .
+docker build -t todo-app:cache-test .
 ```
 
 何も変えずに、もう一度ビルドします。
 
 ```bash
 # Linux / macOS
-time docker build -t todo-app:v1 .
+time docker build -t todo-app:cache-test .
 ```
 
 ```powershell
 # Windows (PowerShell)
-Measure-Command { docker build -t todo-app:v1 . | Out-Default } | Select-Object TotalSeconds
+Measure-Command { docker build -t todo-app:cache-test . | Out-Default } | Select-Object TotalSeconds
 ```
 
 すべてのステップに `CACHED` と表示され、数秒で終わります。Docker は、命令とその入力(コピーするファイルの内容など)が前回と同じなら、前回作ったレイヤーをそのまま使います。これをレイヤーキャッシュと呼びます。
@@ -126,13 +129,13 @@ Measure-Command { docker build -t todo-app:v1 . | Out-Default } | Select-Object 
 ```bash
 # Linux / macOS
 echo "作業メモ" > memo.txt
-time docker build -t todo-app:v1 .
+time docker build -t todo-app:cache-test .
 ```
 
 ```powershell
 # Windows (PowerShell)
 Set-Content memo.txt "作業メモ"
-Measure-Command { docker build -t todo-app:v1 . | Out-Default } | Select-Object TotalSeconds
+Measure-Command { docker build -t todo-app:cache-test . | Out-Default } | Select-Object TotalSeconds
 ```
 
 `COPY . .` 以降がすべて実行し直され、Maven が依存ライブラリをダウンロードし直します。`COPY . .` はビルドコンテキストのファイルをすべてコピーするため、どれか 1 つでもファイルが増えたり変わったりすると、このレイヤーのキャッシュが使えなくなります。あるレイヤーのキャッシュが使えなくなると、それより後の命令もすべて実行し直されます。
@@ -177,12 +180,12 @@ Get-Item target\app.jar
 
 ```bash
 # Linux / macOS
-time docker build -t todo-app:v1 .
+time docker build -t todo-app:cache-test .
 ```
 
 ```powershell
 # Windows (PowerShell)
-Measure-Command { docker build -t todo-app:v1 . | Out-Default } | Select-Object TotalSeconds
+Measure-Command { docker build -t todo-app:cache-test . | Out-Default } | Select-Object TotalSeconds
 ```
 
 ビルドのログの `[internal] load build context` の行で、`transferring context:` の後にビルドコンテキストのサイズが表示されます。`target/` の分だけ大きくなり、`COPY . .` 以降も実行し直されます。
@@ -190,7 +193,7 @@ Measure-Command { docker build -t todo-app:v1 . | Out-Default } | Select-Object 
 イメージの中を確認すると、ホストでビルドした `target/` や Maven Wrapper もコピーされていることがわかります。
 
 ```bash
-docker run --rm todo-app:v1 ls -la /app
+docker run --rm todo-app:cache-test ls -la /app
 ```
 
 > `docker run --rm` は、コマンドが終わったらコンテナを自動で削除します。`CMD` の代わりに、イメージ名の後に書いたコマンド(`ls -la /app`)がコンテナの中で実行されます。
@@ -655,21 +658,45 @@ docker rm -f todo
 
 ## 手順 7: 結果を比べる
 
-計測記録シートを見ながら、次の点を振り返ります。
+ここまでの計測結果を、計測記録シートにまとめます。
 
-| 比べるもの | 確かめること |
-|---|---|
-| v1 と v3 の「ソースを 1 行変えて再ビルド」 | 依存ライブラリの取得を先にすると、ソースの変更では依存ライブラリをダウンロードし直さない |
-| v3 と v4 の「pom.xml を変えて再ビルド」 | キャッシュマウントを使うと、pom.xml が変わってもダウンロード済みのライブラリを再利用できる |
-| v3 と v4 の「イメージサイズ」 | キャッシュマウントの中身はイメージに含まれない |
-| v4 と v5 の「イメージサイズ」 | マルチステージビルドで、JDK、Maven、ソースがイメージからなくなる |
+### 7-1. v5 のキャッシュなしのビルド時間とレイヤー数を計測する
 
-各イメージのレイヤーも比べてみてください。
+出発点の v1(モジュール 2 の値)と比べるために、v5 のキャッシュなしのビルド時間とレイヤー数を計測します。
+
+```bash
+# Linux / macOS
+time docker build --no-cache -t todo-app:v5 .
+```
+
+```powershell
+# Windows (PowerShell)
+Measure-Command { docker build --no-cache -t todo-app:v5 . | Out-Default } | Select-Object TotalSeconds
+```
+
+時間を「ビルド時間(キャッシュなし)」の v5 の列に記録します。
+
+> `--no-cache` はレイヤーキャッシュを使わない指定で、キャッシュマウントの中身は消しません。このため、v5 は v1 より短い時間で終わります。v1 は、依存ライブラリをすべてダウンロードしています。
+
+レイヤーを確認します。モジュール 2 と同じく、`SIZE` が 0B 以外の行の数を「レイヤー数」の v5 の列に記録します。
 
 ```bash
 docker history todo-app:v1
 docker history todo-app:v5
 ```
+
+v5 では、実行ステージのレイヤーだけが表示されます。ビルドステージ(JDK、Maven、ソース)のレイヤーは、イメージに含まれません。
+
+### 7-2. 計測結果を比べる
+
+次の点を振り返ります。
+
+| 比べるもの | 確かめること |
+|---|---|
+| v1 と v3 の「ビルド時間(ソースを 1 行変えて再ビルド)」 | 依存ライブラリの取得を先にすると、ソースの変更では依存ライブラリをダウンロードし直さない |
+| v3 と v4 の「ビルド時間(pom.xml を変えて再ビルド)」 | キャッシュマウントを使うと、pom.xml が変わってもダウンロード済みのライブラリを再利用できる |
+| v3 と v4 の「イメージサイズ」 | キャッシュマウントの中身はイメージに含まれない |
+| v1 と v5 の「イメージサイズ」と「レイヤー数」 | マルチステージビルドで、JDK、Maven、ソースがイメージからなくなる |
 
 ## 手順 8: 後片付け
 
@@ -694,11 +721,11 @@ Remove-Item target -Recurse -Force
 途中の段階のイメージを削除します。`todo-app:v1` と `todo-app:v5` は、モジュール 4 でサイズを比較するために残します。
 
 ```bash
-docker image rm todo-app:v2 todo-app:v3 todo-app:v4
+docker image rm todo-app:cache-test todo-app:v2 todo-app:v3 todo-app:v4
 docker image ls todo-app
 ```
 
-`todo-app:v1` と `todo-app:v5` の 2 行が表示されれば問題ありません。
+`todo-app:v1` と `todo-app:v5` の 2 行が表示されれば問題ありません。`todo-app:v1` は、モジュール 2 で作ったままのイメージです。
 
 ## まとめ
 
