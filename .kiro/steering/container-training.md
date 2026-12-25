@@ -75,7 +75,7 @@
 ## モジュール 3 の方針
 
 - ハンズオンで行う手順は、`.dockerignore`、依存ライブラリの取得を先にする、マルチステージビルドの 3 つ。
-- BuildKit のキャッシュマウントは、概念のみ説明する(手順 4-4)。ハンズオンでは実行しない。参考用の Dockerfile は `solution/dockerfiles/Dockerfile.cache-mount` に置く。
+- BuildKit のキャッシュマウントと、その前提になる「pom.xml を変えると依存ライブラリをすべてダウンロードし直す」話は、手順 4 の「参考トピック」にまとめる。ハンズオンでは実施せず、読み物として扱う。本来の手順と区別できるよう、見出しと枠で強調する。参考用の Dockerfile は `solution/dockerfiles/Dockerfile.cache-mount` に置く。
 - このため、ハンズオンは BuildKit(buildx)に依存しない。テンプレートの buildx は、残してもよいが、必須ではない。
 ## モジュール 4 以降の方針
 
