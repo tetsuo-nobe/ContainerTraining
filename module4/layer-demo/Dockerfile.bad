@@ -1,0 +1,10 @@
+# 悪い例: ファイルを作ったレイヤーと、ファイルを削除したレイヤーが別々になっている
+# 削除しても、作ったレイヤーのサイズは小さくならない
+
+FROM eclipse-temurin:21.0.13_9-jre
+
+# 100 MB のファイルを作る
+RUN dd if=/dev/zero of=/tmp/big.bin bs=1M count=100
+
+# 作ったファイルを、別のレイヤーで削除する
+RUN rm /tmp/big.bin

@@ -1,0 +1,31 @@
+# モジュール4: distroless のベースイメージを使う Dockerfile
+# distroless のイメージにはシェルがなく、ENTRYPOINT が「java -jar」に設定されている
+# このため、CMD には JAR のパスだけを書く
+
+# ---- ビルドステージ: JDK と Maven で JAR を作る ----
+FROM maven:3.9.16-eclipse-temurin-21 AS build
+
+WORKDIR /app
+
+# 依存関係の定義を先にコピーし、依存ライブラリを取得する
+COPY pom.xml .
+RUN mvn -B dependency:go-offline
+
+# ソースコードをコピーしてビルドする
+COPY src ./src
+RUN mvn -B package -DskipTests
+
+# ---- 実行ステージ: distroless の Java 21 イメージに JAR をコピーする ----
+FROM gcr.io/distroless/java21-debian13
+
+WORKDIR /app
+
+# ビルドステージで作った JAR だけをコピーする
+COPY --from=build /app/target/app.jar app.jar
+
+ENV APP_TITLE="ToDo App (Docker)"
+
+EXPOSE 8081
+
+# ENTRYPOINT の「java -jar」に渡す、JAR のパス
+CMD ["/app/app.jar"]

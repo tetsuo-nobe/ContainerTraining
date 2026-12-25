@@ -84,7 +84,9 @@
 - Alpine の musl によるライブラリ互換性の問題の再現と、`scratch` は、ハンズオンで扱わない。後日作る PowerPoint で、概念のみ説明する。
 - ハンズオンで比べる観点は、サイズ、起動時間、イメージに入っているツール(シェルの有無など)の 3 つ。distroless にはシェルがなく、`docker exec` で入れないことを体験させる。
 - サンプルアプリは純粋な Java で、ネイティブ依存がないため、Alpine や distroless でも動く。
-- レイヤーの調査は、先に `docker history` で行い、`dive` は詳しく見る位置づけにする。`dive` が動かない環境でも進められるようにする。
+- ハンズオンの構成: レイヤーの調査(`docker history`、`dive`、`layer-demo/` の bad と good)、`ARG BASE_IMAGE` と `--build-arg` で JDK、JRE(Ubuntu)、JRE(Alpine)を切り替える、distroless は専用の `Dockerfile.distroless` を使う(ENTRYPOINT が `java -jar` のため)。
+- 作るイメージのタグ: `todo-app:ubuntu-jdk`、`ubuntu-jre`、`alpine-jre`、`distroless`。後片付けでは、JDK のイメージと `layer-demo` だけ削除し、`v1`、`v4`、`ubuntu-jre`、`alpine-jre`、`distroless` は、モジュール 5 で使う可能性があるため残す。
+- distroless のイメージは `gcr.io/distroless/java21-debian13` を使う(2026 年時点で公式が更新しているのは debian13)。`gcr.io` に接続できない環境がありうるため、トラブルシューティングに記載した。- レイヤーの調査は、先に `docker history` で行い、`dive` は詳しく見る位置づけにする。`dive` が動かない環境でも進められるようにする。
 - `dive` は対話式の画面を使うため、code-server のターミナルで表示が崩れないか、実機で確認する。
 
 ### モジュール 5(セキュアなイメージビルド)

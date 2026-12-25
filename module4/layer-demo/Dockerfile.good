@@ -1,0 +1,7 @@
+# 良い例: ファイルを作る処理と、削除する処理を、同じ RUN 命令にまとめている
+# 削除したファイルは、レイヤーに残らない
+
+FROM eclipse-temurin:21.0.13_9-jre
+
+# 100 MB のファイルを作って、同じレイヤーの中で削除する
+RUN dd if=/dev/zero of=/tmp/big.bin bs=1M count=100 && rm /tmp/big.bin

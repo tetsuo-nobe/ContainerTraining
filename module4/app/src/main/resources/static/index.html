@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ToDo</title>
+  <style>
+    body { font-family: sans-serif; max-width: 560px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { margin-bottom: 0; }
+    #meta { color: #666; font-size: .85rem; margin-bottom: 1rem; }
+    form { display: flex; gap: .5rem; margin-bottom: 1rem; }
+    input[type=text] { flex: 1; padding: .4rem; }
+    li { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; }
+    li span { flex: 1; cursor: pointer; }
+    li.done span { text-decoration: line-through; color: #999; }
+  </style>
+</head>
+<body>
+  <h1 id="title">ToDo</h1>
+  <div id="meta"></div>
+  <form id="form">
+    <input type="text" id="input" placeholder="やることを入力" required>
+    <button type="submit">追加</button>
+  </form>
+  <ul id="list"></ul>
+
+  <script>
+    // API のパスは先頭に / を付けない相対パスにする。
+    // code-server のポートプロキシ(/proxy/<ポート>/)経由で開いたときも、同じプロキシを通って API に届くようにするため。
+    const list = document.getElementById('list');
+
+    async function loadInfo() {
+      const info = await (await fetch('api/info')).json();
+      document.getElementById('title').textContent = info.title;
+      document.title = info.title;
+      document.getElementById('meta').textContent = 'hostname: ' + info.hostname;
+    }
+
+    async function loadTodos() {
+      const todos = await (await fetch('api/todos')).json();
+      list.innerHTML = '';
+      for (const t of todos) {
+        const li = document.createElement('li');
+        if (t.done) li.className = 'done';
+        const span = document.createElement('span');
+        span.textContent = t.title;
+        span.onclick = async () => { await fetch(`api/todos/${t.id}/toggle`, { method: 'PUT' }); loadTodos(); };
+        const del = document.createElement('button');
+        del.textContent = '削除';
+        del.onclick = async () => { await fetch(`api/todos/${t.id}`, { method: 'DELETE' }); loadTodos(); };
+        li.append(span, del);
+        list.append(li);
+      }
+    }
+
+    document.getElementById('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('input');
+      await fetch('api/todos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: input.value })
+      });
+      input.value = '';
+      loadTodos();
+    });
+
+    loadInfo();
+    loadTodos();
+  </script>
+</body>
+</html>
