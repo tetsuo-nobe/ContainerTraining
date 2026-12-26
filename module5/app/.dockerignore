@@ -1,0 +1,33 @@
+# ビルドコンテキストから除外するファイル
+# ここに書いたファイルは Docker に送られず、COPY の対象にもならない
+
+# ホストでビルドした成果物(イメージの中で改めてビルドする)
+target/
+
+# Maven Wrapper(イメージの中の mvn を使うため不要)
+mvnw
+mvnw.cmd
+.mvn/
+
+# Docker 関連のファイル
+Dockerfile
+Dockerfile.*
+dockerfiles/
+.dockerignore
+
+# Git とエディターの設定
+.git/
+.gitignore
+.vscode/
+.idea/
+
+# ドキュメント
+*.md
+
+# 環境変数ファイル(シークレットを含むおそれがある)
+*.env
+.env
+
+# アプリが実行時に作るファイル
+logs/
+data/

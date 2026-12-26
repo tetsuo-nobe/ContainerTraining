@@ -43,6 +43,7 @@ module4/
 | `todo-app:alpine-jre` | `eclipse-temurin:21.0.13_9-jre-alpine`(Alpine Linux ベース、JRE) | 手順 3-2 |
 | `todo-app:distroless` | `gcr.io/distroless/java21-debian13`(シェルなどを含まない、Java 21) | 手順 3-3 |
 
+> [!NOTE]
 > **JDK と JRE の違い**: JDK は、Java のプログラムを作るための道具(コンパイラなど)と、実行するための部分を含みます。JRE は、実行するための部分だけです。アプリを動かすだけなら、JRE で足ります。
 
 ## 計測記録シート
@@ -157,6 +158,7 @@ docker history todo-app:v1
 
 `COPY . .` と `RUN mvn ...` のレイヤーに、ソースや、Maven がダウンロードした依存ライブラリ(`/root/.m2`)が含まれていることが分かります。マルチステージビルド(モジュール 3)で、これらがなくなりました。
 
+> [!NOTE]
 > アプリの JAR 自体は小さいため、イメージを小さくするには、ベースイメージを軽いものに替えるのが効果的です。これを手順 3 で試します。
 
 `<missing>` の行が多く見えても、気にする必要はありません。見るのは、`SIZE` と `CREATED BY` の 2 つの列です。
@@ -195,6 +197,7 @@ docker history layer-demo:good
 
 `layer-demo:bad` は、`layer-demo:good` より、約 100 MB 大きくなっています。`docker history` で、`layer-demo:bad` には 100 MB 前後のレイヤーがあることを確認します。
 
+> [!IMPORTANT]
 > イメージは、レイヤーを積み重ねたものです。あるレイヤーで作ったファイルは、あとのレイヤーで削除しても、元のレイヤーに残ります。削除した効果は「見えなくなる」だけで、容量は減りません。ファイルを作る処理と、削除する処理は、同じ `RUN` 命令にまとめます。
 
 `app/` ディレクトリに戻ります。
@@ -275,6 +278,7 @@ CMD ["java", "-jar", "app.jar"]
 | `FROM ${BASE_IMAGE}` | 変数の値を、ベースイメージの名前として使う |
 | `docker build --build-arg BASE_IMAGE=...` | ビルド時に、変数の値を指定する |
 
+> [!WARNING]
 > `FROM` で使う `ARG` は、最初の `FROM` よりも**前**に書く必要があります。
 
 完成形は `solution/Dockerfile` です。
@@ -289,6 +293,7 @@ docker build -t todo-app:ubuntu-jre --build-arg BASE_IMAGE=eclipse-temurin:21.0.
 docker build -t todo-app:alpine-jre --build-arg BASE_IMAGE=eclipse-temurin:21.0.13_9-jre-alpine .
 ```
 
+> [!NOTE]
 > `Alpine Linux` は、サイズが小さい軽量な Linux です。Ubuntu とは、基本の C ライブラリ(glibc と musl)など、中身が違います。この違いによる互換性の問題は、スライドで説明します。このアプリは、Java の部分だけで動くため、どちらのイメージでも動きます。
 
 ### 3-3. distroless でビルドする
@@ -362,6 +367,7 @@ foreach ($n in "ubuntu-jdk","ubuntu-jre","alpine-jre","distroless") { "== $n"; d
 
 `Started TodoApplication in 5.123 seconds` のような行が表示されます。この秒数を、計測記録シートの「起動時間」に記録します。
 
+> [!NOTE]
 > 4 つを同時に起動したため、1 つだけ起動したときより、時間が長くなります。順位を比べるものではなく、大きな差があるかどうかを見るための値です。Java アプリの起動時間は、ベースイメージの違いより、アプリ自体の初期化に使われる時間が大部分を占めます。
 
 ブラウザーでも確認します。`http://localhost:8084/` (code-server 環境では `/proxy/8084/`)を開き、distroless のコンテナで、ToDo アプリが動いていることを確認します。
@@ -414,6 +420,7 @@ distroless のイメージには、シェル(`sh`)自体が入っていません
 
 実際の結果を、計測記録シートの「`sh` でコンテナの中に入れるか」と「`javac`、`curl`、`wget` の有無」に記録します。
 
+> [!NOTE]
 > シェルがないことは、デバッグのしにくさにつながる一方で、攻撃者がコンテナに侵入したときに使える道具が少ない、という利点でもあります。distroless には、デバッグ用にシェルを含む `debug` タグのイメージもあります。
 
 ### 4-4. コンテナを削除する

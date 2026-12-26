@@ -86,6 +86,7 @@ docker image ls todo-app
 
 追加したコメントは、手順 7 でまとめて元に戻します。
 
+> [!WARNING]
 > **Linux / macOS の注意**: bash では、`"` で囲んだ文字列の中の `!` が、コマンド履歴を呼び出す記号として扱われます。`echo "<!-- $(date) -->"` と書くと `event not found` というエラーになるため、`<!--` と `-->` は `'` で囲んでいます。
 
 ## 手順 2: レイヤーキャッシュの動きを確かめる
@@ -186,6 +187,7 @@ Measure-Command { docker build -t todo-app:cache-test . | Out-Default } | Select
 docker run --rm todo-app:cache-test ls -la /app
 ```
 
+> [!NOTE]
 > `docker run --rm` は、コマンドが終わったらコンテナを自動で削除します。`CMD` の代わりに、イメージ名の後に書いたコマンド(`ls -la /app`)がコンテナの中で実行されます。
 
 ### 3-2. `.dockerignore` を作る
@@ -228,8 +230,10 @@ logs/
 data/
 ```
 
+> [!WARNING]
 > **Windows の注意**: メモ帳で保存すると `.dockerignore.txt` になることがあります。エクスプローラーで拡張子を表示して確認してください。
->
+
+> [!NOTE]
 > `Dockerfile` を除外しても、`docker build` は Dockerfile を別に読み込むので、ビルドはできます。除外しておくと、Dockerfile のコメントを直しただけで `COPY . .` のキャッシュが使えなくなることを防げます。
 
 ### 3-3. `.dockerignore` の効果を確かめる
@@ -270,6 +274,7 @@ Measure-Command { docker build -t todo-app:v2 . | Out-Default } | Select-Object 
 
 `target/` の中身が変わっても、ビルドコンテキストから除外されているため、すべてのステップが `CACHED` になります。
 
+> [!NOTE]
 > `.dockerignore` で防げるのは、ビルドに関係ないファイルによるキャッシュの無効化です。`src/` のソースを変えれば、`COPY . .` 以降はやはり実行し直され、依存ライブラリをダウンロードし直します。これを手順 4 で直します。
 
 ## 手順 4: 依存ライブラリの取得とソースのコピーを分ける
@@ -378,11 +383,13 @@ Measure-Command { docker build -t todo-app:v3 . | Out-Default } | Select-Object 
 docker image ls todo-app
 ```
 
+> [!NOTE]
 > `mvn package` のステップで、まだいくつかのファイルがダウンロードされることがあります。`dependency:go-offline` は、ビルドの途中で必要になる一部のプラグインを事前に取得できないためです。それでも、ダウンロードの量は v1 より大きく減ります。
 
 ---
 
-> ## ⚠️ 参考トピック(ハンズオンでは実施しません)
+> [!IMPORTANT]
+> **参考トピック(ハンズオンでは実施しません)**
 >
 > **この枠から、「参考トピックはここまでです」と書かれた枠までは、ハンズオンの手順ではありません。**
 > 手順 4-2 の続きとして、ビルドの効率化の「次の一手」を紹介する読み物です。コマンドを実行する必要はありません。講師の説明を聞きながら、読み進めてください。
@@ -445,6 +452,7 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B dependency:go-offline
 - キャッシュはビルドするマシンの中にだけあります。別のマシンでは、また最初からダウンロードします。
 - `docker build --no-cache` では、キャッシュマウントの中身は消えません。消すには `docker builder prune` を使います。
 
+> [!NOTE]
 > **参考トピックはここまでです。** 次の手順 5 から、ハンズオンに戻ります。
 
 ---
@@ -548,6 +556,7 @@ curl http://localhost:8081/api/info
 docker rm -f todo
 ```
 
+> [!NOTE]
 > マルチステージビルドの効果は、イメージが小さくなることだけではありません。ビルドに使うツールが実行用のイメージに入らないので、攻撃に使われるおそれのあるものを減らせます。ベースイメージの選び方と軽量化はモジュール 4 で、セキュリティはモジュール 5 で詳しく扱います。
 
 ## 手順 6: 結果を比べる
@@ -570,6 +579,7 @@ Measure-Command { docker build --no-cache -t todo-app:v4 . | Out-Default } | Sel
 
 時間を「ビルド時間(キャッシュなし)」の v4 の列に記録します。
 
+> [!NOTE]
 > v4 のキャッシュなしのビルドは、v1 と同程度の時間がかかります。どちらも、依存ライブラリをすべてダウンロードするためです。
 
 レイヤーを確認します。モジュール 2 と同じく、`SIZE` が 0B 以外の行の数を「レイヤー数」の v4 の列に記録します。

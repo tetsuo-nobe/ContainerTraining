@@ -1,0 +1,10 @@
+# 悪い例 2: シークレットをビルド引数(ARG)で渡している
+# RUN 命令で使った ARG の値は、イメージの履歴に残り、docker history で読める
+# (値は、練習用のダミーです。実際のパスワードは渡さないでください)
+
+FROM eclipse-temurin:21.0.13_9-jre
+
+ARG DB_PASSWORD
+
+# ビルドの途中で、パスワードを使う処理の例(ここでは、値が空でないことを確認するだけ)
+RUN test -n "$DB_PASSWORD" && echo "build step that uses the password"
