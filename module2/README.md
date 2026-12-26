@@ -54,9 +54,9 @@ module2/
 | 計測項目 | モジュール 2 (素朴な Dockerfile) |
 |---|---|
 | イメージサイズ | |
+| レイヤー数 | |
 | ビルド時間(キャッシュなし) | |
 | ビルド時間(ソースを 1 行変えて再ビルド) | |
-| レイヤー数 | |
 
 ---
 
@@ -233,7 +233,12 @@ docker rm -f todo
 
 ### 5-2. 環境変数でタイトルとアプリのポートを変える
 
-`-e` で環境変数を渡します。Dockerfile の `ENV` で設定した値は、`-e` の値で上書きされます。
+`-e` で、コンテナに環境変数を渡します。このコマンドでは、2 つの環境変数を渡します。
+
+| 環境変数 | Dockerfile での扱い | `-e` で渡したときの動き |
+|---|---|---|
+| `APP_TITLE` | `ENV APP_TITLE="ToDo App (Docker)"` で、既定値を設定している | Dockerfile の `ENV` の値が、`-e` の値で**上書き**される |
+| `PORT` | 設定していない | アプリの設定(`application.properties` の `server.port=${PORT:8081}`)が、`PORT` を読み取る。渡さないときは、既定値の 8081 が使われる |
 
 ```bash
 docker run -d --name todo -e APP_TITLE="My ToDo" -e PORT=9000 -p 9000:9000 todo-app:v1
@@ -245,6 +250,11 @@ docker run -d --name todo -e APP_TITLE="My ToDo" -e PORT=9000 -p 9000:9000 todo-
 
 ```bash
 docker exec todo env
+```
+
+出力の中に、`APP_TITLE=My ToDo` と `PORT=9000` があることを確認します。確認したら、コンテナを削除します。
+
+```bash
 docker rm -f todo
 ```
 
