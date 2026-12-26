@@ -58,7 +58,7 @@
 
 - メインは EC2 インスタンス上の code-server(Amazon Linux 2023)。環境は `CodeServerForContainerTraining.yaml`(CloudFormation テンプレート)で作る。
 - このテンプレートは意図的に Git の管理対象外(`.gitignore` に記載)。リポジトリにはコミットしない。
-- テンプレートで入れているもの: JDK 21、Docker、Docker Buildx(v0.39.1)、Trivy(v0.77.0、脆弱性データベースの事前取得を含む)、dive(v0.13.1)。ツールはバージョンを固定し、SHA-256 を検証してからインストールする。
+- テンプレートで入れているもの: JDK 21、Docker、Docker Buildx(v0.39.1)、Trivy(v0.77.0、脆弱性データベースの事前取得を含む)。ツールはバージョンを固定し、SHA-256 を検証してからインストールする。
 - Trivy は、2026 年 3 月に悪意のあるバージョン(0.69.4 から 0.69.6 と `latest` タグ)が配布されたため、必ずバージョンを固定する。モジュール 5 の、タグとダイジェストの固定の題材にできる。
 - code-server がホストの 8080 番を使うため、アプリの既定ポートとホスト側のポートは 8081 以上にする。
 - ブラウザーでアプリを開くときは、code-server のポートプロキシ(`https://<code-server のドメイン>/proxy/<ポート>/`)を使う。URL の最後の `/` は必須。セキュリティグループで 8081 番などのポートを開けない。
@@ -84,10 +84,10 @@
 - Alpine の musl によるライブラリ互換性の問題の再現と、`scratch` は、ハンズオンで扱わない。後日作る PowerPoint で、概念のみ説明する。
 - ハンズオンで比べる観点は、サイズ、起動時間、イメージに入っているツール(シェルの有無など)の 3 つ。distroless にはシェルがなく、`docker exec` で入れないことを体験させる。
 - サンプルアプリは純粋な Java で、ネイティブ依存がないため、Alpine や distroless でも動く。
-- ハンズオンの構成: レイヤーの調査(`docker history`、`dive`、`layer-demo/` の bad と good)、`ARG BASE_IMAGE` と `--build-arg` で JDK、JRE(Ubuntu)、JRE(Alpine)を切り替える、distroless は専用の `Dockerfile.distroless` を使う(ENTRYPOINT が `java -jar` のため)。
+- ハンズオンの構成: レイヤーの調査(`docker history`、`layer-demo/` の bad と good)、`ARG BASE_IMAGE` と `--build-arg` で JDK、JRE(Ubuntu)、JRE(Alpine)を切り替える、distroless は専用の `Dockerfile.distroless` を使う(ENTRYPOINT が `java -jar` のため)。
 - 作るイメージのタグ: `todo-app:ubuntu-jdk`、`ubuntu-jre`、`alpine-jre`、`distroless`。後片付けでは、JDK のイメージと `layer-demo` だけ削除し、`v1`、`v4`、`ubuntu-jre`、`alpine-jre`、`distroless` は、モジュール 5 で使う可能性があるため残す。
-- distroless のイメージは `gcr.io/distroless/java21-debian13` を使う(2026 年時点で公式が更新しているのは debian13)。`gcr.io` に接続できない環境がありうるため、トラブルシューティングに記載した。- レイヤーの調査は、先に `docker history` で行い、`dive` は詳しく見る位置づけにする。`dive` が動かない環境でも進められるようにする。
-- `dive` は対話式の画面を使うため、code-server のターミナルで表示が崩れないか、実機で確認する。
+- distroless のイメージは `gcr.io/distroless/java21-debian13` を使う(2026 年時点で公式が更新しているのは debian13)。`gcr.io` に接続できない環境がありうるため、トラブルシューティングに記載した。
+- `dive` は、ハンズオンでは使わない(ユーザー決定)。レイヤーの調査は `docker history` だけで行う。開発環境のテンプレートにも、`dive` は入れていない。
 
 ### モジュール 5(セキュアなイメージビルド)
 

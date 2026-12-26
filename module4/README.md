@@ -19,14 +19,13 @@
 - Docker が使えること(トレーニングの開発環境の code-server、Docker Desktop、または Docker Engine)
 - `curl` が使えること(Windows の PowerShell では `curl.exe` と入力します)
 - ブラウザーでアプリを開く方法は、モジュール 2 の「ブラウザーでアプリを開く方法」を参照してください。code-server 環境では `https://<code-server のドメイン>/proxy/<ポート>/` を使います
-- `dive` が使えること(任意)。トレーニングの開発環境の code-server には入っています。自分の PC で実施する場合は、`dive` がなくても、`docker history` だけで進められます
 
 ## フォルダ構成
 
 ```
 module4/
 ├── README.md        このファイル
-├── layer-demo/      手順 2-3 で使う、レイヤーのサイズを確かめるための Dockerfile
+├── layer-demo/      手順 2-2 で使う、レイヤーのサイズを確かめるための Dockerfile
 │   ├── Dockerfile.bad
 │   └── Dockerfile.good
 ├── app/             ハンズオンで使うアプリ(モジュール 3 の完成形と同じ内容)
@@ -73,6 +72,23 @@ cd module4/app
 docker image ls todo-app
 ```
 
+次のように、`TAG` が `v1` と `v4` の 2 行が表示されます(`IMAGE ID` と `CREATED` は環境によって異なります。`SIZE` も、数 MB から数十 MB の違いが出ることがあります)。
+
+```
+REPOSITORY   TAG       IMAGE ID       CREATED          SIZE
+todo-app     v4        8db287780dbf   7 minutes ago    341MB
+todo-app     v1        d4d0c6a936fd   40 minutes ago   628MB
+```
+
+確認するポイントは次のとおりです。
+
+| 確認すること | 内容 |
+|---|---|
+| `TAG` の列 | `v1` と `v4` がある |
+| `SIZE` の列 | `v4`(マルチステージビルド)は、`v1`(モジュール 2 の素朴な Dockerfile)より小さい |
+
+`v1` または `v4` がない場合は、モジュール 3 に戻って、該当するイメージを作ってください。
+
 手順 3 でビルドするときに、ダウンロードを待たなくて済むよう、使うベースイメージを先にダウンロードしておきます。
 
 ```bash
@@ -92,14 +108,47 @@ docker pull gcr.io/distroless/java21-debian13
 docker history todo-app:v4
 ```
 
-上の行ほど新しいレイヤーです。`SIZE` の列を見て、大きいレイヤーを探します。
+次のような出力になります(一部の行は省略しています。`IMAGE` や `CREATED` の値は、環境によって異なります)。
 
-| 確認すること | 気づいてほしい点 |
-|---|---|
-| 大きいレイヤー | ベースイメージ(OS と Java 本体)のレイヤーが大部分を占める |
-| `COPY` で作ったレイヤー | アプリの JAR の分だけで、ベースイメージより小さい |
-| `ENV`、`EXPOSE`、`CMD` のレイヤー | サイズは `0B`。設定だけでファイルを含まない |
+```
+IMAGE          CREATED          CREATED BY                                      SIZE      COMMENT
+8db287780dbf   15 minutes ago   CMD ["java" "-jar" "app.jar"]                   0B        buildkit.dockerfile.v0
+<missing>      15 minutes ago   EXPOSE map[8081/tcp:{}]                         0B        buildkit.dockerfile.v0
+<missing>      15 minutes ago   ENV APP_TITLE=ToDo App (Docker)                 0B        buildkit.dockerfile.v0
+<missing>      15 minutes ago   COPY /app/target/app.jar app.jar # buildkit     21.1MB    buildkit.dockerfile.v0
+<missing>      18 minutes ago   WORKDIR /app                                    0B        buildkit.dockerfile.v0
+<missing>      6 weeks ago      ENTRYPOINT ["/__cacert_entrypoint.sh"]          0B        buildkit.dockerfile.v0
+<missing>      6 weeks ago      COPY --chmod=755 entrypoint.sh /__cacert_ent…   5.98kB    buildkit.dockerfile.v0
+<missing>      6 weeks ago      RUN /bin/sh -c set -eux;     echo "Verifying…   0B        buildkit.dockerfile.v0
+<missing>      6 weeks ago      RUN /bin/sh -c set -eux;     ARCH="$(dpkg --…   166MB     buildkit.dockerfile.v0
+<missing>      6 weeks ago      ENV JAVA_VERSION=jdk-21.0.13+9                  0B        buildkit.dockerfile.v0
+<missing>      6 weeks ago      RUN /bin/sh -c set -eux;     apt-get update;…   52.6MB    buildkit.dockerfile.v0
+<missing>      6 weeks ago      ENV LANG=en_US.UTF-8 LANGUAGE=en_US:en LC_AL…   0B        buildkit.dockerfile.v0
+<missing>      6 weeks ago      ENV PATH=/opt/java/openjdk/bin:/usr/local/sb…   0B        buildkit.dockerfile.v0
+<missing>      6 weeks ago      ENV JAVA_HOME=/opt/java/openjdk                 0B        buildkit.dockerfile.v0
+<missing>      7 weeks ago      umoci raw add-layer --image /home/buildd/roc…   179B      Add rock control metadata
+<missing>      7 weeks ago      umoci config --image /home/buildd/rockcraft-…   0B        Set annotations
+...(省略)
+<missing>      7 weeks ago      umoci raw add-layer --image /home/buildd/roc…   102MB
+```
 
+見方は次のとおりです。
+
+- **行の並び**: 上の行ほど新しいレイヤーです。一番下が、ベースイメージの一番古いレイヤーです。
+- **`IMAGE` が `<missing>` の行**: 異常ではありません。一番上の行だけが、イメージ全体の ID を表し、そのほかの行は、途中のレイヤーの ID が手元にないために `<missing>` と表示されます。
+- **`CREATED` の列**: 上の数行(`15 minutes ago` など)は、自分がビルドしたレイヤーです。それより下の行(`6 weeks ago` など)は、ベースイメージが作られたときのレイヤーです。
+- **`SIZE` が `0B` の行**: `ENV`、`EXPOSE`、`CMD`、`WORKDIR`、`ENTRYPOINT` のように、設定だけで、ファイルを含まないレイヤーです。
+
+`SIZE` の大きい行に注目して、何のレイヤーかを、`CREATED BY` から読み取ります。
+
+| `SIZE` | `CREATED BY` | 何のレイヤーか |
+|---|---|---|
+| 166MB | `RUN ... ARCH="$(dpkg --...` | Java 本体(JRE)をダウンロードして展開したレイヤー |
+| 102MB | `umoci raw add-layer ...`(一番下) | ベースの OS(Ubuntu)本体のレイヤー |
+| 52.6MB | `RUN ... apt-get update;...` | Java の実行に必要な OS のパッケージ(`curl`、`wget`、`fontconfig`、`ca-certificates` など)をインストールしたレイヤー |
+| 21.1MB | `COPY /app/target/app.jar app.jar` | **自分のアプリ**(JAR)のレイヤー |
+
+この例では、イメージ全体(341MB)のうち、自分のアプリは 21.1MB で、全体の 1 割にも満たない大きさです。残りの約 9 割以上が、ベースイメージ(OS、パッケージ、Java 本体)のレイヤーです。
 比較のために、モジュール 2 で作った `todo-app:v1` も見てみます。
 
 ```bash
@@ -110,39 +159,9 @@ docker history todo-app:v1
 
 > アプリの JAR 自体は小さいため、イメージを小さくするには、ベースイメージを軽いものに替えるのが効果的です。これを手順 3 で試します。
 
-### 2-2. `dive` でレイヤーの中身を見る(任意)
+`<missing>` の行が多く見えても、気にする必要はありません。見るのは、`SIZE` と `CREATED BY` の 2 つの列です。
 
-`dive` を使うと、レイヤーごとに、どのファイルが追加されたかを見られます。
-
-**非対話で結果だけを表示する場合**(画面が崩れる場合はこちらを使います)
-
-```bash
-# Linux / macOS
-CI=true dive todo-app:v4
-```
-
-```powershell
-# Windows (PowerShell)
-$env:CI="true"; dive todo-app:v4; Remove-Item Env:CI
-```
-
-結果の最後に、`efficiency`(効率)と `wastedBytes`(無駄なバイト数)が表示されます。無駄なバイト数は、あるレイヤーで追加したファイルを、別のレイヤーで上書きまたは削除したために、イメージに残っている余分な容量です。
-
-**対話画面で見る場合**
-
-```bash
-dive todo-app:v4
-```
-
-| キー | 動作 |
-|---|---|
-| `Tab` | 左右のペイン(レイヤーの一覧と、ファイルの一覧)を切り替える |
-| `↑` `↓` | レイヤーやファイルを選ぶ |
-| `Ctrl+C` | 終了する |
-
-左のペインでレイヤーを選ぶと、右のペインに、そのレイヤーで追加・変更されたファイルが表示されます。ベースイメージのレイヤーには、OS のファイルが、Java のレイヤーには `/opt/java/openjdk` のファイルが入っていることを確認します。
-
-### 2-3. ファイルを削除しても、イメージは小さくならない
+### 2-2. ファイルを削除しても、イメージは小さくならない
 
 不要なファイルを削除してイメージを小さくするときに、よくある間違いを確かめます。`layer-demo/` には、同じ処理を 2 通りの書き方で書いた Dockerfile があります。
 
@@ -177,20 +196,6 @@ docker history layer-demo:good
 `layer-demo:bad` は、`layer-demo:good` より、約 100 MB 大きくなっています。`docker history` で、`layer-demo:bad` には 100 MB 前後のレイヤーがあることを確認します。
 
 > イメージは、レイヤーを積み重ねたものです。あるレイヤーで作ったファイルは、あとのレイヤーで削除しても、元のレイヤーに残ります。削除した効果は「見えなくなる」だけで、容量は減りません。ファイルを作る処理と、削除する処理は、同じ `RUN` 命令にまとめます。
-
-`dive` が使える場合は、`layer-demo:bad` の無駄なバイト数を確認できます。
-
-```bash
-# Linux / macOS
-CI=true dive layer-demo:bad
-```
-
-```powershell
-# Windows (PowerShell)
-$env:CI="true"; dive layer-demo:bad; Remove-Item Env:CI
-```
-
-`wastedBytes` が、約 100 MB になっていることを確認します。
 
 `app/` ディレクトリに戻ります。
 
@@ -433,7 +438,7 @@ docker rm -f todo-ubuntu-jdk todo-ubuntu-jre todo-alpine-jre todo-distroless
 
 ## 手順 6: 後片付け
 
-手順 2-3 で作ったイメージと、サイズが大きい JDK のイメージを削除します。
+手順 2-2 で作ったイメージと、サイズが大きい JDK のイメージを削除します。
 
 ```bash
 docker image rm layer-demo:bad layer-demo:good todo-app:ubuntu-jdk
@@ -451,7 +456,7 @@ docker image ls todo-app
 
 | 学んだこと | 内容 |
 |---|---|
-| イメージのサイズの調べ方 | `docker history` でレイヤーごとのサイズを見る。`dive` でレイヤーの中身を見る |
+| イメージのサイズの調べ方 | `docker history` でレイヤーごとのサイズを見る |
 | レイヤーの性質 | 削除しても、元のレイヤーのサイズは減らない。作る処理と削除する処理は、同じ `RUN` にまとめる |
 | ベースイメージの切り替え | `ARG` と `--build-arg` で、ベースイメージだけを替えて、同じアプリをビルドできる |
 | ベースイメージの違い | サイズ、入っているツール(シェルなど)が違う。起動時間には大きな差が出にくい |
@@ -461,8 +466,6 @@ docker image ls todo-app
 
 | 症状 | 対処 |
 |---|---|
-| `dive: command not found` | `dive` は任意です。`docker history` だけで進めてください |
-| `dive` の対話画面が崩れる | ターミナルの幅を広げるか、非対話の `CI=true dive ...` を使います |
 | `docker pull gcr.io/distroless/java21-debian13` に失敗する | ネットワークの制限で、`gcr.io` に接続できない可能性があります。講師に連絡してください。distroless 以外の手順は、そのまま進められます |
 | `docker build` で `invalid reference format` のようなエラーになる | `ARG BASE_IMAGE=...` の行が、最初の `FROM` よりも後ろにあります。最初の `FROM` よりも前に移動します |
 | 手順 4-2 の `docker run` で `port is already allocated` | 同じポートを使うコンテナが残っています。`docker ps -a` で確認し、`docker rm -f` で削除します |

@@ -14,6 +14,7 @@
 ## 前提
 
 - JDK 21 がインストールされていること(`java -version` で確認)
+- Git がインストールされていること(`git --version` で確認)
 - Maven のインストールは不要です。同梱の Maven Wrapper(`mvnw` / `mvnw.cmd`)を使います
 - `curl` が使えること(Windows の PowerShell では `curl.exe` と入力します)
 
@@ -69,9 +70,32 @@ module1/
 
 ---
 
-## 手順 1: ビルドして起動する
+## 手順 1: リポジトリを取得して、ビルドして起動する
 
-`app/` ディレクトリで実行します。
+### 1-1. リポジトリを取得する
+
+ハンズオンで使うファイルは、GitHub のリポジトリにあります。ターミナルを開き、`git clone` でリポジトリを取得します。
+
+code-server の環境では、メニューの「Terminal」から「New Terminal」を選ぶと、ターミナルが開きます。ターミナルは、作業用のフォルダ(`/home/ec2-user/environment`)で開きます。自分の PC で実施する場合は、作業用のフォルダを決めて、そのフォルダに移動してから実行します。
+
+```bash
+git clone https://github.com/tetsuo-nobe/ContainerTraining.git
+```
+
+取得が終わったら、リポジトリのフォルダ(`ContainerTraining`)に移動し、中身を確認します。
+
+```bash
+cd ContainerTraining
+ls
+```
+
+`module1`、`module2` などのフォルダが表示されれば問題ありません。このコマンドは、Linux / macOS でも Windows (PowerShell) でも同じです。
+
+> 以降の手順の `cd module1/app` のように、フォルダを移動するコマンドは、このリポジトリのフォルダ(`ContainerTraining`)を基準にしています。別のフォルダにいるときは、先に `cd` でリポジトリのフォルダに戻ってください。
+
+### 1-2. ビルドして起動する
+
+`module1/app` ディレクトリに移動します。以降のコマンドは、特に断りがなければ `app/` で実行します。
 
 ```bash
 cd module1/app
