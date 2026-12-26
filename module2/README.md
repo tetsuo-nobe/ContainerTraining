@@ -47,7 +47,9 @@ module2/
 
 ## 計測記録シート
 
-手順の中で計測した値を、次の表に記録してください。モジュール 3 では、この表の値を v1 の列に転記して、改善後の値と比べます。
+手順の中で計測した値を、配布の Excel ファイル(`handson-record-sheet.xlsx`)の「モジュール2」シートに記録してください。次の表は、そのシートと同じ項目です。モジュール 3 では、この値が v1 の列に自動で入り、改善後の値と比べます。
+
+`handson-record-sheet.xlsx` は、自分の PC の Excel で開いて使います。ブラウザーで https://github.com/tetsuo-nobe/ContainerTraining/raw/main/handson-record-sheet.xlsx を開くと、ダウンロードできます。code-server のファイル一覧で、リポジトリのフォルダにあるファイルを右クリックして「Download」を選んでも取り出せます。
 
 | 計測項目 | モジュール 2 (素朴な Dockerfile) |
 |---|---|
