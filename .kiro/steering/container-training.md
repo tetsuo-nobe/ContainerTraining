@@ -87,7 +87,6 @@
 - ハンズオンの構成: レイヤーの調査(`docker history`、`layer-demo/` の bad と good)、`ARG BASE_IMAGE` と `--build-arg` で JDK、JRE(Ubuntu)、JRE(Alpine)を切り替える、distroless は専用の `Dockerfile.distroless` を使う(ENTRYPOINT が `java -jar` のため)。
 - 作るイメージのタグ: `todo-app:ubuntu-jdk`、`ubuntu-jre`、`alpine-jre`、`distroless`。後片付けでは、JDK のイメージと `layer-demo` だけ削除し、`v1`、`v4`、`ubuntu-jre`、`alpine-jre`、`distroless` は、モジュール 5 で使う可能性があるため残す。
 - distroless のイメージは `gcr.io/distroless/java21-debian13` を使う(2026 年時点で公式が更新しているのは debian13)。`gcr.io` に接続できない環境がありうるため、トラブルシューティングに記載した。
-- `dive` は、ハンズオンでは使わない(ユーザー決定)。レイヤーの調査は `docker history` だけで行う。開発環境のテンプレートにも、`dive` は入れていない。
 
 ### モジュール 5(セキュアなイメージビルド)
 
