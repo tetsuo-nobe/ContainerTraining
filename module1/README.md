@@ -161,7 +161,7 @@ curl http://localhost:8081/api/todos
 
 ### 3-1. 設定が固定されている
 
-環境変数でポートを変えて起動します。
+環境変数 `PORT` で、ポートを 9090 に変えて起動します。
 
 ```bash
 # Linux / macOS
@@ -173,12 +173,37 @@ PORT=9090 java -jar target/app.jar
 $env:PORT="9090"; java -jar target/app.jar
 ```
 
-ブラウザーで `http://localhost:9090/` (code-server 環境では `/proxy/9090/`)に接続できますか。`http://localhost:8081/` (`/proxy/8081/`)のままではありませんか。確認したら `Ctrl+C` で停止し、環境変数を元に戻します(PowerShell: `Remove-Item Env:PORT`)。
+起動したら、アプリが動いているターミナルとは別に、もう 1 つターミナルを開きます。code-server では、メニューの「Terminal」から「New Terminal」を選びます。アプリの起動には十数秒かかるため、待ってから、次の 2 つのコマンドを実行します。
+
+```bash
+curl http://localhost:9090/api/info
+```
+
+```bash
+curl http://localhost:8081/api/info
+```
+
+**この手順で期待される結果は、「9090 番には接続できず、8081 番に接続できる」ことです。** このアプリは、問題点を確認するために、ポートの設定が `application.properties` に `server.port=8081` と固定されていて、環境変数 `PORT` を読みません。接続できないのが、想定どおりの(正しい)結果です。
+
+| 接続先 | 期待される結果 | 意味 |
+|---|---|---|
+| `http://localhost:9090/api/info` | **接続できない。** `curl: (7)` で始まるエラー(`Failed to connect to localhost port 9090` など)が表示される | `PORT=9090` が無視され、9090 番で待ち受けていない |
+| `http://localhost:8081/api/info` | **接続できる。** `{"hostname":"...","title":"ToDo App (dev)"}` のような JSON が表示される | 環境変数を指定しても、ポートは 8081 番のまま |
+
+ブラウザーで確認する場合も、同じ結果になります。`http://localhost:9090/` (code-server 環境では `/proxy/9090/`)は、接続できないというエラー画面になり、`http://localhost:8081/` (`/proxy/8081/`)は、ToDo の画面が表示されます。エラー画面の文面は、ブラウザーや環境によって違います。
+
+確認したら、アプリを動かしているターミナルで `Ctrl+C` を押して停止します。
+
+Linux / macOS では、環境変数をコマンドの前に付けて指定したため、元に戻す操作は不要です。Windows (PowerShell) では、ターミナルに環境変数が残るため、次のコマンドで削除します。
+
+```powershell
+# Windows (PowerShell)
+Remove-Item Env:PORT
+```
 
 > [!NOTE]
 > 環境変数でポートが変わらないと、コンテナを複数起動するときや、実行基盤からポートを指定されたときに困ります。
 > 画面のタイトル(`ToDo App (dev)`)も同様に、環境ごとに変えられません。
-
 ### 3-2. ログが標準出力に出ない
 
 アプリをもう一度起動し、画面から ToDo を 1 件追加します。
@@ -187,7 +212,19 @@ $env:PORT="9090"; java -jar target/app.jar
 java -jar target/app.jar
 ```
 
-ターミナルには Spring Boot のバナーだけが表示され、起動ログも ToDo 追加のログも出ません。ログは `logs/app.log` にだけ出力されています。
+アプリを起動したターミナルには、Spring Boot のバナーだけが表示され、起動ログも ToDo 追加のログも出ません。ログは `logs/app.log` にだけ出力されています。
+
+ログファイルの中身は、**アプリを動かしているターミナルとは別の、もう 1 つのターミナル**で確認します。アプリを動かしているターミナルは、アプリが動いている間は、ほかのコマンドを実行できないためです。code-server では、メニューの「Terminal」から「New Terminal」を選びます。
+
+`logs/app.log` は、アプリを起動したディレクトリ(`module1/app`)の下に作られます。新しいターミナルは、作業用のフォルダ(`/home/ec2-user/environment`)で開くため、先に、`module1/app` に移動します。
+
+```bash
+cd ContainerTraining/module1/app
+```
+
+自分の PC で実施する場合は、ターミナルを開いた場所によって、移動先のパスが変わります。`app/` ディレクトリ(`pom.xml` がある場所)に移動してください。
+
+`module1/app` で、ログファイルの最後の 5 行を表示します。
 
 ```bash
 # Linux / macOS
@@ -199,12 +236,14 @@ tail -n 5 logs/app.log
 Get-Content logs\app.log -Tail 5
 ```
 
+起動のログや、ToDo を追加したときのログが、ファイルに出力されていることを確認します。
+
 > [!NOTE]
 > コンテナのログは標準出力・標準エラー出力から取得します(`docker logs`)。ファイルに書くと、`docker logs` で読めず、コンテナの書き込み可能レイヤーも膨らみます。
 
 ### 3-3. データがローカルファイルに保存されている
 
-`data/todos.json` ができていることを確認します。
+3-2 で開いた、別のターミナルの `module1/app` で、`data/todos.json` ができていることを確認します。
 
 ```bash
 cat data/todos.json
