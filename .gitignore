@@ -1,2 +1,5 @@
 ﻿# 受講者用開発環境の CloudFormation テンプレート(リポジトリでは管理しない)
 CodeServerForContainerTraining.yaml
+
+# Excel の一時ファイル(ファイルを開いている間に作られる)
+~$*
