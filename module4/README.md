@@ -61,7 +61,19 @@ Excel ファイル(`handson-record-sheet.xlsx`)の「モジュール4」シー�
 
 ## 手順 1: 準備
 
-`module4/app` ディレクトリに移動します。以降のコマンドは、特に断りがなければ `app/` で実行します。
+`cd module4/app` のように、フォルダを移動するコマンドは、**リポジトリのルート(`ContainerTraining` フォルダ)を基準**にしています。まず、今いるフォルダを確認します。
+
+```bash
+pwd
+```
+
+表示されたパスが `ContainerTraining` で終わっていれば、リポジトリのルートにいます。モジュール 3 の続きで、`.../ContainerTraining/module3/app` にいる場合は、リポジトリのルートまで戻ります。
+
+```bash
+cd ../..
+```
+
+リポジトリのルートから、`module4/app` ディレクトリに移動します。以降のコマンドは、特に断りがなければ `app/` で実行します。
 
 ```bash
 cd module4/app
@@ -438,9 +450,11 @@ docker rm -f todo-ubuntu-jdk todo-ubuntu-jre todo-alpine-jre todo-distroless
 | Ubuntu の JDK | 大きい。コンパイラなど、開発用の道具が入っている | ビルドステージ。開発中の動作確認 |
 | Ubuntu の JRE | サイズは中程度。シェルや `curl` が使え、扱いやすい | 標準的な選択。デバッグしやすさを重視する場合 |
 | Alpine の JRE | 小さい。シェルが使える | サイズを小さくしたい場合。ただし、ライブラリの互換性に注意が必要 |
-| distroless | 小さい。シェルがない | 安全性を重視する場合。デバッグの方法を別に用意する必要がある |
+| distroless | 小さい。シェルがない | 攻撃者がコンテナの中で使える道具を、減らしたい場合。デバッグの方法を別に用意する必要がある |
 
 イメージのサイズが小さいほど、よいとは限りません。サイズ、デバッグのしやすさ、ライブラリの互換性、安全性のバランスで選びます。
+
+なお、パッケージの数が少ないことと、既知の脆弱性の件数が少ないことは、同じではありません。この点は、スライドで説明します。脆弱性のスキャンは、モジュール 5 で、Trivy を使って行います。
 `scratch`(何も含まない空のイメージ)や、`slim`(Debian の軽量版)など、ほかのベースイメージの種類は、スライドで説明します。
 
 ## 手順 6: 後片付け
@@ -451,11 +465,13 @@ docker rm -f todo-ubuntu-jdk todo-ubuntu-jre todo-alpine-jre todo-distroless
 docker image rm layer-demo:bad layer-demo:good todo-app:ubuntu-jdk
 ```
 
-`todo-app:v1`、`todo-app:v4`、`todo-app:ubuntu-jre`、`todo-app:alpine-jre`、`todo-app:distroless` は、モジュール 5 で使う可能性があるため、削除せずに残しておきます。
+`todo-app:ubuntu-jre` は、モジュール 5 で使うため、削除せずに残しておきます。`todo-app:v1` と `todo-app:v4` は、このあとのハンズオンでは使いません。`todo-app:alpine-jre` と `todo-app:distroless` も、使いません。ディスクの容量が足りない場合は、削除して構いません。
 
 ```bash
 docker image ls todo-app
 ```
+
+`TAG` が `ubuntu-jre` の行があれば問題ありません。モジュール 5 は、このイメージから始めます。
 
 `app/` にコピーした `Dockerfile.distroless` は、そのまま残して構いません。
 

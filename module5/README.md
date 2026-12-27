@@ -11,11 +11,11 @@
 
 ## 所要時間
 
-約 40 分(手順 4-4 のオプションを除く)
+約 40 分(手順 4-3 のオプションを除く)
 
 ## 前提
 
-- モジュール 4 を終えていて、`todo-app:ubuntu-jre`、`todo-app:alpine-jre`、`todo-app:distroless` のイメージが残っていること
+- モジュール 4 を終えていて、`todo-app:ubuntu-jre` のイメージが残っていること
 - Docker が使えること(トレーニングの開発環境の code-server、Docker Desktop、または Docker Engine)
 - Trivy が使えること。次のコマンドで確認します。トレーニングの開発環境の code-server には入っています。自分の PC で実施する場合は、Trivy を、バージョンを固定してインストールしてください(`latest` は使いません)
 
@@ -46,23 +46,35 @@ module5/
 | `todo-app:nonroot` | 非 root のユーザーで実行するイメージ | 手順 2-2 |
 | `secret-demo:env` | シークレットを `ENV` で設定した、悪い例 | 手順 3-1 |
 | `secret-demo:arg` | シークレットをビルド引数で渡した、悪い例 | 手順 3-1 |
-| `todo-app:old-base` | 古いベースイメージで作ったイメージ(スキャン用) | 手順 4-3 |
-| `todo-app:pinned` | ダイジェストで固定したベースイメージで作ったイメージ(オプション) | 手順 4-4 |
+| `todo-app:old-base` | 古いベースイメージで作ったイメージ(スキャン用) | 手順 4-2 |
+| `todo-app:pinned` | ダイジェストで固定したベースイメージで作ったイメージ(オプション) | 手順 4-3 |
 
 ## 計測記録シート
 
 Excel ファイル(`handson-record-sheet.xlsx`)の「モジュール5」シートに記録します。次の表は、そのシートと同じ項目です。Trivy の結果の `Total:` の行にある、OS のパッケージの件数を記録します。
 
-| 計測項目 | ubuntu-jre | alpine-jre | distroless | old-base |
-|---|---|---|---|---|
-| CRITICAL の件数 | | | | |
-| HIGH の件数 | | | | |
+| 計測項目 | ubuntu-jre | old-base |
+|---|---|---|
+| CRITICAL の件数 | | |
+| HIGH の件数 | | |
 
 ---
 
 ## 手順 1: 準備
 
-`module5/app` ディレクトリに移動します。以降のコマンドは、特に断りがなければ `app/` で実行します。リポジトリのフォルダ(`ContainerTraining`)にいない場合は、先に `cd` で移動してください。
+`cd module5/app` のように、フォルダを移動するコマンドは、**リポジトリのルート(`ContainerTraining` フォルダ)を基準**にしています。まず、今いるフォルダを確認します。
+
+```bash
+pwd
+```
+
+表示されたパスが `ContainerTraining` で終わっていれば、リポジトリのルートにいます。モジュール 4 の続きで、`.../ContainerTraining/module4/app` にいる場合は、リポジトリのルートまで戻ります。
+
+```bash
+cd ../..
+```
+
+リポジトリのルートから、`module5/app` ディレクトリに移動します。以降のコマンドは、特に断りがなければ `app/` で実行します。
 
 ```bash
 cd module5/app
@@ -74,9 +86,9 @@ cd module5/app
 docker image ls todo-app
 ```
 
-`TAG` が `ubuntu-jre`、`alpine-jre`、`distroless` の行があれば問題ありません。ない場合は、モジュール 4 に戻って、該当するイメージを作ってください。
+`TAG` が `ubuntu-jre` の行があれば問題ありません。ない場合は、モジュール 4 に戻って、`todo-app:ubuntu-jre` を作ってください。
 
-手順 4-3 で使う、古いベースイメージを、先にダウンロードしておきます。
+手順 4-2 で使う、古いベースイメージを、先にダウンロードしておきます。
 
 ```bash
 docker pull eclipse-temurin:21.0.1_12-jre
@@ -408,25 +420,60 @@ docker build --secret id=api_token,src=./api_token.txt -t myapp .
 
 ## 手順 4: Trivy で脆弱性をスキャンする
 
-Trivy は、イメージに含まれる OS のパッケージや、アプリのライブラリに、既知の脆弱性がないかを調べるツールです。調べた結果は、日々変わります。新しい脆弱性が見つかったり、修正版が出たりするためです。手順書に書いた件数は目安で、実際の件数と違うことがあります。
+Trivy は、イメージに含まれるパッケージやライブラリに、既知の脆弱性がないかを調べるツールです。調べた結果は、日々変わります。新しい脆弱性が見つかったり、修正版が出たりするためです。手順書に書いた件数は目安で、実際の件数と違うことがあります。
 
 ### 4-1. スキャンして、結果を読む
 
 モジュール 4 で作った `todo-app:ubuntu-jre` をスキャンします。重大度が高いものだけを表示します。
 
 ```bash
-trivy image --scanners vuln --severity HIGH,CRITICAL todo-app:ubuntu-jre
+trivy image --scanners vuln --pkg-types os --severity HIGH,CRITICAL todo-app:ubuntu-jre
 ```
+
+`--pkg-types os` は、スキャンの対象を、**OS のパッケージ**に絞る指定です。この手順では、ベースイメージの違いを比べるため、OS のパッケージだけをスキャンします。アプリの JAR に含まれるライブラリ(Spring Boot など)は、スキャンしません。JAR のライブラリをスキャンするには、約 1 GB の Java 用データベースが必要で、ダウンロードに時間と容量がかかるためです。ライブラリのスキャンは、スライドで説明します。
 
 初回は、脆弱性のデータベースの更新に、少し時間がかかることがあります。
 
-出力は、スキャンの対象ごとに、表になっています。
+次のような出力になります(一部を省略しています。件数や脆弱性の ID は、日によって変わります)。
+
+```
+2026-12-27T06:40:09Z    INFO    Detected OS     family="ubuntu" version="26.04"
+2026-12-27T06:40:09Z    INFO    [ubuntu] Detecting vulnerabilities...   os_version="26.04" pkg_num=140
+
+Report Summary
+
+┌────────────────────────────────────┬────────┬─────────────────┐
+│               Target               │  Type  │ Vulnerabilities │
+├────────────────────────────────────┼────────┼─────────────────┤
+│ todo-app:ubuntu-jre (ubuntu 26.04) │ ubuntu │        6        │
+└────────────────────────────────────┴────────┴─────────────────┘
+
+todo-app:ubuntu-jre (ubuntu 26.04)
+
+Total: 6 (HIGH: 6, CRITICAL: 0)
+
+┌──────────┬─────────────────┬──────────┬────────┬───────────────────┬─────────────────┬─────────────────────────────────────┐
+│ Library  │  Vulnerability  │ Severity │ Status │ Installed Version │  Fixed Version  │                Title                │
+├──────────┼─────────────────┼──────────┼────────┼───────────────────┼─────────────────┼─────────────────────────────────────┤
+│ libc-bin │ CVE-2026-136270 │ HIGH     │ fixed  │ 2.43-2ubuntu2.4   │ 2.43-2ubuntu2.8 │ glibc: Privilege escalation in ...  │
+│ ...      │                 │          │        │                   │                 │                                     │
+└──────────┴─────────────────┴──────────┴────────┴───────────────────┴─────────────────┴─────────────────────────────────────┘
+```
+
+> [!NOTE]
+> `Detected OS` の行で、イメージの OS の種類とバージョンが分かります。`todo-app:ubuntu-jre` は、`eclipse-temurin:21.0.13_9-jre` をベースにしていて、このタグの OS は Ubuntu 26.04 です(ベースイメージの提供元が、タグの OS を変えることがあります)。
+
+出力は、次の 2 つの部分に分かれています。
+
+- **`Report Summary`**: スキャンの対象ごとの、脆弱性の件数をまとめた表です。
+- **スキャンの対象ごとの詳細**: 対象の名前、`Total:` の行、脆弱性の一覧の表です。
 
 | 表の見出し(例) | 内容 |
 |---|---|
-| 対象を示す行(例: `todo-app:ubuntu-jre (ubuntu 24.04)`) | スキャンの対象。OS のパッケージと、アプリ(JAR)のライブラリは、別々の表になる |
+| `Report Summary` の表 | スキャンの対象(`Target`)、種類(`Type`)、脆弱性の件数(`Vulnerabilities`)。件数が 0 の対象は `0`(問題なし)と表示される |
+| 対象を示す行(例: `todo-app:ubuntu-jre (ubuntu 26.04)`) | 詳細の表の対象。この手順では、OS のパッケージだけがスキャンされる |
 | `Total: N (HIGH: x, CRITICAL: y)` | 重大度が HIGH と CRITICAL の脆弱性の、合計の件数 |
-| `Library` | 脆弱性が見つかったパッケージやライブラリの名前 |
+| `Library` | 脆弱性が見つかったパッケージの名前。同じ脆弱性が、複数のパッケージで見つかった場合は、1 つの脆弱性の行に、複数のパッケージがまとめて表示される |
 | `Vulnerability` | 脆弱性の ID(`CVE-` で始まる番号) |
 | `Severity` | 重大度。`CRITICAL`(致命的)、`HIGH`(高)、`MEDIUM`(中)、`LOW`(低) |
 | `Status` | 修正の状況。`fixed`(修正版がある)、`affected`(修正版がまだない)など |
@@ -435,7 +482,7 @@ trivy image --scanners vuln --severity HIGH,CRITICAL todo-app:ubuntu-jre
 
 読み方のポイントは、次のとおりです。
 
-- まず、`Total:` の行で、件数を確認します。
+- まず、`Total:` の行で、件数を確認します。この件数を、計測記録シートの「ubuntu-jre」の列に、「HIGH の件数」と「CRITICAL の件数」として記録します。`Total: 6 (HIGH: 6, CRITICAL: 0)` なら、HIGH は 6、CRITICAL は 0 です。
 - `Status` が `fixed` で、`Fixed Version` があるものは、パッケージを更新すれば直ります。
 - `Status` が `affected` のものは、修正版がまだありません。ベースイメージの提供元が、修正版を出すのを待ちます。
 - 件数が 0 でない場合でも、すぐに使えないわけではありません。重大度、修正版の有無、その脆弱性がアプリから使われるかを見て、対処を決めます。
@@ -443,38 +490,10 @@ trivy image --scanners vuln --severity HIGH,CRITICAL todo-app:ubuntu-jre
 修正版があるものだけを表示することもできます。
 
 ```bash
-trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed todo-app:ubuntu-jre
+trivy image --scanners vuln --pkg-types os --severity HIGH,CRITICAL --ignore-unfixed todo-app:ubuntu-jre
 ```
 
-### 4-2. 複数のベースイメージを比べる
-
-モジュール 4 で作った 3 つのイメージで、脆弱性の件数を比べます。`Total:` の行だけを表示します。
-
-```bash
-# Linux / macOS
-trivy image --scanners vuln --severity HIGH,CRITICAL todo-app:ubuntu-jre | grep Total
-trivy image --scanners vuln --severity HIGH,CRITICAL todo-app:alpine-jre | grep Total
-trivy image --scanners vuln --severity HIGH,CRITICAL todo-app:distroless | grep Total
-```
-
-```powershell
-# Windows (PowerShell)
-trivy image --scanners vuln --severity HIGH,CRITICAL todo-app:ubuntu-jre | Select-String Total
-trivy image --scanners vuln --severity HIGH,CRITICAL todo-app:alpine-jre | Select-String Total
-trivy image --scanners vuln --severity HIGH,CRITICAL todo-app:distroless | Select-String Total
-```
-
-1 つのイメージで、`Total:` の行が複数出る場合があります。最初の行が OS のパッケージ、次の行がアプリ(JAR)のライブラリです。OS のパッケージの `Total:` の件数を、計測記録シートの「CRITICAL の件数」と「HIGH の件数」に記録します。
-
-| 比べるもの | 確かめること |
-|---|---|
-| `ubuntu-jre` と `alpine-jre` | ベースの OS によって、件数が違う |
-| `ubuntu-jre` と `distroless` | 含まれるパッケージが少ないほど、脆弱性が見つかりにくい |
-
-> [!NOTE]
-> 脆弱性の件数が少ないほど安全、とは言い切れません。件数は、そのイメージに含まれるパッケージの数や、データベースに登録された脆弱性の数によって変わります。件数は、ベースイメージを選ぶときの、1 つの材料にします。
-
-### 4-3. 古いベースイメージを更新して、脆弱性を減らす
+### 4-2. 古いベースイメージを更新して、脆弱性を減らす
 
 古いバージョンのベースイメージを使うと、どうなるかを確認します。手順 1 でダウンロードした、`eclipse-temurin:21.0.1_12-jre`(2024 年 1 月のイメージ)で、アプリのイメージを作ります。
 
@@ -486,20 +505,20 @@ docker build -t todo-app:old-base --build-arg BASE_IMAGE=eclipse-temurin:21.0.1_
 
 ```bash
 # Linux / macOS
-trivy image --scanners vuln --severity HIGH,CRITICAL todo-app:old-base | grep Total
+trivy image --scanners vuln --pkg-types os --severity HIGH,CRITICAL todo-app:old-base | grep Total
 ```
 
 ```powershell
 # Windows (PowerShell)
-trivy image --scanners vuln --severity HIGH,CRITICAL todo-app:old-base | Select-String Total
+trivy image --scanners vuln --pkg-types os --severity HIGH,CRITICAL todo-app:old-base | Select-String Total
 ```
 
-OS のパッケージの件数を、計測記録シートの「old-base」の列に記録します。`ubuntu-jre`(最新のベースイメージ、`21.0.13_9-jre`)より、件数が多いことを確認します。
+OS のパッケージの件数を、計測記録シートの「old-base」の列に記録します。手順 4-1 で記録した `ubuntu-jre`(最新のベースイメージ、`21.0.13_9-jre`)と比べて、`old-base` のほうが、件数が多いことを確認します。どちらも Ubuntu で、脆弱性の情報の元と、重大度の付け方が同じため、公平に比べられます。
 
 修正版がある脆弱性だけを表示して、`Fixed Version` を確認します。
 
 ```bash
-trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed todo-app:old-base
+trivy image --scanners vuln --pkg-types os --severity HIGH,CRITICAL --ignore-unfixed todo-app:old-base
 ```
 
 表示された脆弱性は、パッケージを更新すれば直るものです。ベースイメージを、新しいバージョンに替えて、イメージを作り直すと、まとめて直ります。`todo-app:ubuntu-jre` は、新しいバージョンのベースイメージで作ったイメージです。
@@ -507,10 +526,10 @@ trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed todo-app:o
 > [!TIP]
 > 脆弱性への対処の基本は、次のとおりです。
 > - ベースイメージを、定期的に新しいバージョンに更新して、イメージを作り直す。
-> - 使わないパッケージを含めない(軽いベースイメージを選ぶ、マルチステージビルドを使う)。
+> - 使わないパッケージを含めない(軽いベースイメージを選ぶ、マルチステージビルドを使う)。管理や対処の対象が減ります。ただし、パッケージが少ないイメージの脆弱性の件数が、必ず少なくなるわけではありません(件数は、OS の脆弱性情報や、重大度の付け方でも変わります)。
 > - ビルドのたびに、スキャンして、結果を確認する。
 
-### 4-4. 【オプション】タグではなく、ダイジェストでベースイメージを固定する
+### 4-3. 【オプション】タグではなく、ダイジェストでベースイメージを固定する
 
 > [!NOTE]
 > **この手順は、オプションです。時間がある場合に実施します。**
@@ -543,7 +562,7 @@ docker build -t todo-app:pinned --build-arg BASE_IMAGE=eclipse-temurin:21.0.13_9
 docker image rm secret-demo:env secret-demo:arg todo-app:nonroot todo-app:old-base
 ```
 
-手順 4-4 を実施した場合は、`todo-app:pinned` も削除します。
+手順 4-3 を実施した場合は、`todo-app:pinned` も削除します。
 
 ```bash
 docker image rm todo-app:pinned
@@ -575,10 +594,11 @@ docker ps -a
 |---|---|
 | `trivy: command not found` | Trivy が入っていません。講師に連絡してください |
 | Trivy の実行で、データベースのダウンロードに失敗する | ネットワークの制限で、データベースの取得元に接続できない可能性があります。講師に連絡してください |
+| Trivy が `no space left on device` というエラーになる | `--pkg-types os` を付け忘れています。付けないと、約 1 GB の Java 用データベースを、メモリ上の `/tmp` にダウンロードしようとして、容量が足りなくなることがあります。コマンドに `--pkg-types os` を付けて、やり直します |
 | Trivy が、イメージが見つからないというエラーになる | `docker image ls todo-app` で、スキャンするイメージがあることと、タグの綴りを確認します |
 | 手順 2-3 の `docker build` で、`useradd: command not found` のようなエラーになる | Alpine ベースのイメージには、`useradd` がありません。`BASE_IMAGE` に、Ubuntu ベースのイメージを指定しているか確認します |
 | 手順 2-4 の読み取り専用で、`/tmp` を書き込み可能にしてもコンテナが終了する | `docker logs todo-ro` で、書き込めない別の場所がないか確認します。`--tmpfs /tmp` の指定を確認します |
 | `Conflict. The container name "/todo-root" is already in use` | 同じ名前のコンテナが残っています。`docker rm -f` で削除します |
 | 手順 3-1 で、`docker history` に `DB_PASSWORD` が表示されない | Docker のバージョンによって、履歴の表示が違うことがあります。`docker image inspect secret-demo:arg` の結果も確認してください。講師に連絡してください |
-| 手順 4-4 で `docker inspect` が、`RepoDigests` の値が空という意味のエラーになる | ベースイメージを、一度ダウンロードしている必要があります。`docker pull eclipse-temurin:21.0.13_9-jre` を実行してから、やり直します |
+| 手順 4-3 で `docker inspect` が、`RepoDigests` の値が空という意味のエラーになる | ベースイメージを、一度ダウンロードしている必要があります。`docker pull eclipse-temurin:21.0.13_9-jre` を実行してから、やり直します |
 | `port is already allocated` | 前のコンテナが残っています。`docker ps -a` で確認し、`docker rm -f` で削除します |

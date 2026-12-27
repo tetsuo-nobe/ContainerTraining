@@ -98,7 +98,7 @@
 - ハンズオンで比べる観点は、サイズ、起動時間、イメージに入っているツール(シェルの有無など)の 3 つ。distroless にはシェルがなく、`docker exec` で入れないことを体験させる。
 - サンプルアプリは純粋な Java で、ネイティブ依存がないため、Alpine や distroless でも動く。
 - ハンズオンの構成: レイヤーの調査(`docker history`、`layer-demo/` の bad と good)、`ARG BASE_IMAGE` と `--build-arg` で JDK、JRE(Ubuntu)、JRE(Alpine)を切り替える、distroless は専用の `Dockerfile.distroless` を使う(ENTRYPOINT が `java -jar` のため)。
-- 作るイメージのタグ: `todo-app:ubuntu-jdk`、`ubuntu-jre`、`alpine-jre`、`distroless`。後片付けでは、JDK のイメージと `layer-demo` だけ削除し、`v1`、`v4`、`ubuntu-jre`、`alpine-jre`、`distroless` は、モジュール 5 で使う可能性があるため残す。
+- 作るイメージのタグ: `todo-app:ubuntu-jdk`、`ubuntu-jre`、`alpine-jre`、`distroless`。後片付けでは、JDK のイメージと `layer-demo` だけ削除し、モジュール 5 で使う `ubuntu-jre` を残す(`v1`、`v4`、`alpine-jre`、`distroless` は、使わないため、容量が足りない場合は削除してよい)。
 - distroless のイメージは `gcr.io/distroless/java21-debian13` を使う(2026 年時点で公式が更新しているのは debian13)。`gcr.io` に接続できない環境がありうるため、トラブルシューティングに記載した。
 
 ### モジュール 5(セキュアなイメージビルド)
@@ -108,10 +108,11 @@
   - 手順の構成: 権限を絞る(約 15 分)、シークレット(約 10 分)、Trivy(約 15 分)。合計約 40 分。
   - 権限を絞る: 非 root での実行と、読み取り専用ファイルシステムを実習する。`--cap-drop` と `no-new-privileges` は、スライドで説明するだけ。ベースイメージは、モジュール 4 の `ubuntu-jre`(Ubuntu ベース)を使う。
   - シークレット: アプリのコードは変えず、`secret-demo/` の専用 Dockerfile で、`ENV` と `ARG` で渡すと残る危険性を確認し、実行時に渡す方法を実習する。ビルドシークレット(`RUN --mount=type=secret`)は、BuildKit が必要なため、「参考トピック」として説明のみ。
-  - Trivy: モジュール 4 の 3 つのイメージ(`ubuntu-jre`、`alpine-jre`、`distroless`)の件数を比べ、古いベースイメージ(`eclipse-temurin:21.0.1_12-jre`)のスキャンと、更新による改善を確認する。結果は日々変わるため、手順書の件数は目安にとどめる。
+  - Trivy のスキャンは、OS のパッケージだけに絞る(`--pkg-types os`)。JAR のライブラリのスキャンには、約 1 GB の Java 用データベースが必要で、Amazon Linux 2023 の `/tmp`(tmpfs、メモリの 50% が上限。t3.medium では約 1.9 GB)に、ダウンロードの一時ファイルを置けず、`no space left on device` で失敗したため。テンプレートでも、Java 用データベースは事前取得しない。ライブラリのスキャンは、スライドで説明する。
+  - Trivy: `ubuntu-jre`(最新のベースイメージ)をスキャンして結果の読み方を学び、古いベースイメージ(`eclipse-temurin:21.0.1_12-jre`、`old-base`)と件数を比べて、更新による改善を確認する。結果は日々変わるため、手順書の件数は目安にとどめる。lpine-jre や `distroless` との件数の比較は、ハンズオンから外した(決定)。OS ごとに脆弱性の情報の元と重大度の付け方が違い、公平な比較にならず、実際の結果でも、パッケージが少ない distroless(25)の HIGH(11)が、ubuntu-jre(140、HIGH 6)より多かった。「パッケージが少ない = 脆弱性が少ない」とは説明しない。
   - タグ・ダイジェストの固定は、「オプション」(時間がある場合に実施)。`--build-arg BASE_IMAGE=...@sha256:...` で、Dockerfile を書き換えずに試す。
 - 作るイメージのタグ: `todo-app:nonroot`、`secret-demo:env`、`secret-demo:arg`、`todo-app:old-base`、`todo-app:pinned`(オプション)。後片付けで削除する。
-- 記録シートは、Excel の「モジュール5」シート(Trivy の `Total:` の CRITICAL と HIGH の件数)。
+- 記録シートは、Excel の「モジュール5」シート(`ubuntu-jre` と `old-base` の、Trivy の `Total:` の CRITICAL と HIGH の件数)。
 
 ### モジュール 6(コンテナのライフサイクルとパターン)
 
