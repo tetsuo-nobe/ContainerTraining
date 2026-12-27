@@ -116,14 +116,21 @@
 
 ### モジュール 6(コンテナのライフサイクルとパターン)
 
-- **決定**: モジュール 5 までの ToDo アプリとは異なる、別のアプリを使う。アジェンダの前提にも、そのように記載済み。
-- **未決**: 新しいアプリの内容と、ハンズオンで扱う項目の範囲(スライドの説明だけにする項目の線引き)。
-- 題材として必要な動きの候補: 時間のかかるリクエスト(グレースフルシャットダウン)、メモリを確保する処理(OOM)、異常終了する処理(終了コードと再起動ポリシー)、entrypoint スクリプトでの初期化。
-- `docker stop` が遅れる再現は、`CMD` の `shell` 形式だけでは、シェルの `exec` 最適化で再現しないことがある。entrypoint スクリプトで `exec` を使わずに起動する書き方が確実。実機で確認する。
-- JVM はコンテナのメモリ制限の約 25% をヒープの上限にする。メモリ不足が Java の `OutOfMemoryError` になることがあり、コンテナの強制終了(`docker inspect` の `OOMKilled=true`)とは別物。再現の条件を設計する。
-- ヘルスチェックには `curl` か `wget` が必要。`eclipse-temurin` の JRE(Ubuntu ベース)には入っているが、distroless にはない。
-- `eclipse-temurin` のイメージは、`ENTRYPOINT` に `/__cacert_entrypoint.sh`(最後に `exec "$@"` を実行する)を持つ。独自の `ENTRYPOINT` を書くと置き換わるため、手順書で触れる。
-
+- 決定(ユーザー承認済み):
+  - モジュール 5 までの ToDo アプリとは異なる、別のアプリを使う。アジェンダの前提にも、そのように記載済み。
+  - アプリは、Python の標準ライブラリだけで動く、小さな Web アプリ(`http.server`)。画面はなく、`curl` で呼び出す。ベースイメージは `python:3.13.18-slim`(バージョンを固定)。
+  - JVM のアプリではなく Python にした理由: JVM は、コンテナのメモリ制限に合わせてヒープの大きさを決めるため、メモリ不足が、OOM による強制終了ではなく、Java のエラーになることがある。Python なら、`OOMKilled=true` を確実に再現できる。ビルドも速い。
+  - エンドポイント: `/`(PID を返す)、`/health`、`/slow?seconds=N`、`/alloc?mb=N`、`/break`、`/crash`。
+  - 手順の構成(約 40 分): シグナルと終了(約 15 分)、ヘルスチェックと再起動(約 12 分)、OOM(約 8 分)、後片付けとまとめ(約 5 分)。`docker run --init` は、スライドで説明する。
+  - `HEALTHCHECK` は、`curl` に頼らず、Python 自身で確認する(`python -c "import urllib.request; ..."`)。
+  - ログは標準出力に出す。`ENV PYTHONUNBUFFERED=1` と `print(..., flush=True)` で、バッファリングを避ける。
+  - 記録シートは、Excel の「モジュール6」シート(`docker stop` の秒数と終了コード、OOM、`RestartCount`)。
+- 手順書の設計上の要点:
+  - `docker stop` が遅れる原因は、段階的に見せる。v1: シェル形式(シェルが PID 1 で、SIGTERM を転送しない)、v2: `exec` 形式でも遅い(Python の PID 1 は、SIGTERM のハンドラーがないと、SIGTERM を無視される)、v3: アプリで SIGTERM を処理して直す、v4: entrypoint スクリプトで `exec` を付けないと遅い、v5: `exec "$@"` で直す。
+  - シェル形式の `CMD` は、コマンドが 1 つだけだと、シェルが `exec` 最適化をすることがある。v1 では、`CMD python app.py; echo "..."` と書いて、必ずシェルが残るようにしている。実機で確認する。
+  - グレースフルシャットダウンは、`ThreadingHTTPServer` を `daemon_threads = False` にして、`server.shutdown()`(別スレッドで呼ぶ)と `server_close()` で、処理中のリクエストを待つ。`docker stop` の待つ時間は、既定で 10 秒。
+  - 終了コード: `0` は正常、`137` は SIGKILL(128 + 9)、`143` は SIGTERM(128 + 15)。
+- `eclipse-temurin` のイメージは、`ENTRYPOINT` に `/__cacert_entrypoint.sh`(最後に `exec "$@"` を実行する)を持つ。Java のアプリで、独自の `ENTRYPOINT` を書くと置き換わる。モジュール 6 は、Python のアプリのため、直接は関係しない。
 ## 未解決の事項
 
 - モジュール 1 から 3 の手順書の所要時間(45 分、60 分、60 分)が、時間の目安(30 分、45 分、45 分)を超えている。ユーザーから「時間の意識は今は不要」と言われているため、受講者が実際に試した時間を見てから、内容を絞る。
