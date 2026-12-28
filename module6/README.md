@@ -72,18 +72,18 @@ Excel ファイル(`handson-record-sheet.xlsx`)の「モジュール6」シー�
 | `docker stop` にかかった秒数 | | | | | |
 | 終了コード | | | | | |
 
+**再起動の結果**
+
+| 計測項目 | 値 |
+|---|---|
+| `/crash` のあとの `RestartCount` | |
+
 **OOM の結果**
 
 | 計測項目 | `-m 64m` で `/alloc?mb=200` | `-m 256m` で `/alloc?mb=100` |
 |---|---|---|
 | `OOMKilled` の値 | | |
 | 終了コード | | |
-
-**再起動の結果**
-
-| 計測項目 | 値 |
-|---|---|
-| `/crash` のあとの `RestartCount` | |
 
 秒数は、Linux / macOS では `time` の `real`、Windows では `Measure-Command` の `TotalSeconds` を記録します。
 
@@ -372,19 +372,21 @@ docker rm lifecycle
 docker run -d --name lifecycle -p 8081:8081 lifecycle-app:v3
 ```
 
-数秒待ってから、**このターミナルで**、5 秒かかるリクエストを送ります。
+数秒待ってから、**このターミナルで**、30 秒かかるリクエストを送ります。
 
 ```bash
-curl "http://localhost:8081/slow?seconds=5"
+curl "http://localhost:8081/slow?seconds=30"
 ```
 
-この `curl` が終わるのを待たずに、すぐに、**もう 1 つ別のターミナル**を開いて(code-server では、メニューの「Terminal」から「New Terminal」を選びます)、コンテナを止めます。
+この `curl` が終わるのを待たずに、**もう 1 つ別のターミナル**を開いて(code-server では、メニューの「Terminal」から「New Terminal」を選びます)、コンテナを止めます。リクエストの処理は 30 秒かかるため、ターミナルを開く時間は、十分にあります。
+
+`docker stop` には、`-t 40` を付けます。`-t` は、SIGTERM を送ってから、強制終了(SIGKILL)するまでに待つ秒数です。既定は 10 秒ですが、30 秒かかる処理が終わるのを待つため、40 秒に延ばします。
 
 ```bash
-docker stop lifecycle
+docker stop -t 40 lifecycle
 ```
 
-**期待される結果は、`curl` が、途中で切れずに、`5 秒かかる処理が終わりました` という応答を受け取り、そのあとで、`docker stop` が終わることです。** `docker stop` は、処理中のリクエストが終わる(約 5 秒)まで待ってから、コンテナを止めます。
+**期待される結果は、`curl` が、途中で切れずに、`30 秒かかる処理が終わりました` という応答を受け取り、そのあとで、`docker stop` が終わることです。** `docker stop` は、処理中のリクエストが終わる(`curl` を実行してから約 30 秒後)まで待ってから、コンテナを止めます。待っている間、`docker stop` のコマンドは、終わりません。
 
 ログで、順番を確認します。
 
@@ -392,15 +394,14 @@ docker stop lifecycle
 docker logs lifecycle
 ```
 
-`5 秒かかる処理を始めます`、`終了のシグナルを受け取りました...`、`5 秒かかる処理が終わりました`、`終了します` の順に、出力されています。
+`30 秒かかる処理を始めます`、`終了のシグナルを受け取りました...`、`30 秒かかる処理が終わりました`、`終了します` の順に、出力されています。
 
 ```bash
 docker rm lifecycle
 ```
 
 > [!WARNING]
-> `docker stop` が待つのは、既定で 10 秒です。`/slow?seconds=30` のように、10 秒より長い処理の最中に `docker stop` を実行すると、10 秒後に SIGKILL で強制終了され、リクエストは切れます。処理の長さに合わせて、`docker stop -t 30` のように、待つ時間を延ばします(スライドで説明します)。
-
+> `docker stop` が待つのは、既定で 10 秒です。`-t` を付けずに、30 秒かかる処理の最中に `docker stop` を実行すると、10 秒後に SIGKILL で強制終了され、リクエストは切れます(`curl` は、応答を受け取れず、エラーになります)。処理の長さに合わせて、`docker stop -t` で、待つ時間を延ばします。待つ時間の決め方は、スライドで説明します。
 ### 2-5. entrypoint スクリプトでは、`exec` が必要
 
 コンテナの起動時に、初期化の処理(設定の確認など)をしてから、アプリを起動したいことがあります。そのような処理は、**entrypoint スクリプト**に書きます。`app/entrypoint.sh` を開いて、内容を確認します。
@@ -598,7 +599,7 @@ docker inspect --format '{{.State.Health.Status}}' lifecycle
 
 `healthy` と表示されます。
 
-### 3-2. アプリが不健康になると
+### 3-2. アプリが unhealthy になると
 
 `/break` を呼んで、`/health` が失敗するようにします。
 

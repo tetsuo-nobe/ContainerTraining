@@ -121,14 +121,29 @@ java -jar target/app.jar
 ```
 
 ログ出力が止まったらブラウザーで `http://localhost:8081/` (code-server 環境では `https://<code-server のドメイン>/proxy/8081/`)を開き、ToDo の追加、完了の切り替え、削除ができることを確認します。
-別のターミナルから API を呼ぶこともできます。
+
+
+> [!NOTE] code-server を使用している場合、右下に表示される [Open in Browser] ボタンからブラウザーで開くこともできます。
+
+![alt text](images/image.png)
+
+
+ターミナルから API を呼ぶこともできます。
+起動したら、アプリが動いているターミナルとは別に、もう 1 つターミナルを開きます。code-server では、メニューの「Terminal」から「New Terminal」を選びます。
+    - code-server の場合、下図の [+] から別のターミナルを開けます。
+
+![alt text](images/image2.png)
+
+
+アプリの起動には十数秒かかるため、待ってから、次の 2 つのコマンドを実行します。
+
 
 ```bash
 curl http://localhost:8081/api/info
 curl http://localhost:8081/api/todos
 ```
 
-確認できたら `Ctrl+C` で停止します。
+確認できたら java コマンドを実行したターミナルで `Ctrl+C` で停止します。
 
 > [!NOTE]
 > **確認ポイント**: ターミナルに表示されたのは何ですか。起動ログや、ToDo を追加したときのログは表示されましたか(手順 3-2 で理由を確認します)。
@@ -173,7 +188,7 @@ PORT=9090 java -jar target/app.jar
 $env:PORT="9090"; java -jar target/app.jar
 ```
 
-起動したら、アプリが動いているターミナルとは別に、もう 1 つターミナルを開きます。code-server では、メニューの「Terminal」から「New Terminal」を選びます。アプリの起動には十数秒かかるため、待ってから、次の 2 つのコマンドを実行します。
+別のターミナルで、次の 2 つのコマンドを実行します。
 
 ```bash
 curl http://localhost:9090/api/info

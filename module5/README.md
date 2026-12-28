@@ -132,7 +132,7 @@ docker rm -f todo-root
 
 **(1) ユーザーを作る `RUN` 命令を追記する**
 
-`WORKDIR /app` の行と、`COPY --from=build ...` の行の間に、次の `RUN` 命令を**追記**します。既存の行は変えません。
+実行ステージの `WORKDIR /app` の行の**下**に、次の `RUN` 命令を**追記**します。`Dockerfile` には `WORKDIR /app` が 2 つあります。追記するのは、`FROM ${BASE_IMAGE}` の行の、次にある `WORKDIR /app` です(1 つ目は、ビルドステージの `WORKDIR /app` です)。既存の行は変えません。
 
 ```dockerfile
 # 追記する内容
@@ -144,7 +144,7 @@ RUN groupadd --system --gid 10001 app \
 
 **(2) `USER` 命令を追記する**
 
-`EXPOSE 8081` の行と、`CMD [...]` の行の間に、次の `USER` 命令を**追記**します。
+`EXPOSE 8081` の行の**下**に、次の `USER` 命令を**追記**します。`CMD [...]` の行は、`USER` 命令の下に残ります。
 
 ```dockerfile
 # 追記する内容
